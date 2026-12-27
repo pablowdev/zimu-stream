@@ -220,12 +220,28 @@ def logo_image(master: tk.Misc, side: int) -> tk.PhotoImage:
     return tk.PhotoImage(master=master, data=data[start:start + size])
 
 
+def sharpen_icons(win: tk.Tk, ico: Path) -> None:
+    """Para la ventana y la barra de tareas, tk agranda el dibujo mas chico del .ico y sale borroso: aca va el hecho para cada tamaño."""
+    user32 = ctypes.windll.user32
+    load, put = user32.LoadImageW, user32.SetClassLongPtrW
+    load.restype, load.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+    put.restype, put.argtypes = ctypes.c_void_p, [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+    hwnd = user32.GetParent(win.winfo_id()) or win.winfo_id()
+    for place, metric in ((-34, 49), (-14, 11)):  # el chico (GCLP_HICONSM, SM_CXSMICON) y el grande (GCLP_HICON, SM_CXICON)
+        side = user32.GetSystemMetrics(metric)
+        icon = load(None, str(ico), 1, side, side, 0x10)
+        if icon:
+            put(hwnd, place, icon)
+
+
 def apply_window_icon(win: tk.Tk | tk.Toplevel) -> None:
-    for cand in (HERE / "instalador" / "zimu-stream.ico", DATOS / "instalador" / "zimu-stream.ico"):
+    for cand in (HERE / instalado.ICON, DATOS / instalado.ICON):
         if cand.is_file():
             try:
                 if isinstance(win, tk.Tk):
                     win.iconbitmap(default=str(cand))
+                    win.update_idletasks()
+                    sharpen_icons(win, cand)
                 else:
                     win.iconbitmap(str(cand))
                 return
@@ -512,7 +528,7 @@ class ZimuPanel:
         return default_videos_folder()
 
     def _find_icon_path(self) -> Path | None:
-        for cand in (HERE / "instalador" / "zimu-stream.ico", DATOS / "instalador" / "zimu-stream.ico"):
+        for cand in (HERE / instalado.ICON, DATOS / instalado.ICON):
             if cand.is_file():
                 return cand
         return None
@@ -939,8 +955,8 @@ class ZimuPanel:
         if not self._tray_hint_shown and self.tray_ready:
             self._tray_hint_shown = True
             self.tray.show_balloon(*{
-                "es": ("Zimu Stream sigue activo", "Sigue andando en segundo plano. Tocá el ícono 字 al lado del reloj para volver a abrirlo."),
-                "en": ("Zimu Stream is still running", "It keeps working in the background. Click the 字 icon next to the clock to open it again."),
+                "es": ("Zimu Stream sigue activo", "Sigue andando en segundo plano. Tocá su ícono al lado del reloj para volver a abrirlo."),
+                "en": ("Zimu Stream is still running", "It keeps working in the background. Click its icon next to the clock to open it again."),
             }[instalado.language()])
 
     def _restore_from_tray(self, settings: bool = False) -> None:

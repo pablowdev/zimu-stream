@@ -59,7 +59,7 @@ NIIF_INFO = 0x00000001
 
 IMAGE_ICON = 1
 LR_LOADFROMFILE = 0x00000010
-LR_DEFAULTSIZE = 0x00000040
+SM_CXSMICON, SM_CYSMICON = 49, 50
 IDI_APPLICATION = 32512
 
 MF_STRING = 0x00000000
@@ -346,7 +346,8 @@ class WindowsTrayIcon:
         ]
         user32.LoadImageW.restype = wintypes.HANDLE
         if self.icon_path and self.icon_path.is_file():
-            h = user32.LoadImageW(None, str(self.icon_path), IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+            side = [user32.GetSystemMetrics(n) for n in (SM_CXSMICON, SM_CYSMICON)]  # el dibujo hecho para ese tamaño, no uno grande achicado
+            h = user32.LoadImageW(None, str(self.icon_path), IMAGE_ICON, *side, LR_LOADFROMFILE)
             if h:
                 self._hicon = h
                 self._owns_icon = True

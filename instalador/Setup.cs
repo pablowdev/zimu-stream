@@ -500,49 +500,17 @@ namespace ZimuStreamSetup
             _animTimer.Tick += OnAnimTick;
         }
 
-        // El logo, con el mismo dibujo que web/logo.svg: esta hecho en un cuadrado de 512
-        private static void DrawLogo(Graphics g, float side)
+        // El logo viene en el paquete que el instalador trae adentro
+        private static Image LoadLogo()
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            g.ScaleTransform(side / 512f, side / 512f);
-            Rectangle all = new Rectangle(0, 0, 512, 512);
-            using (GraphicsPath box = new GraphicsPath())
-            using (LinearGradientBrush red = new LinearGradientBrush(all, Color.FromArgb(240, 85, 91), Color.FromArgb(219, 49, 76), 90f))
+            using (Stream payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadExtractor.ResourceName))
+            using (ZipArchive archive = new ZipArchive(payload, ZipArchiveMode.Read))
+            using (Stream png = archive.GetEntry("youtube/icono-192.png").Open())
+            using (MemoryStream copy = new MemoryStream())
             {
-                box.AddArc(0, 0, 228, 228, 180, 90);
-                box.AddArc(284, 0, 228, 228, 270, 90);
-                box.AddArc(284, 284, 228, 228, 0, 90);
-                box.AddArc(0, 284, 228, 228, 90, 90);
-                box.CloseFigure();
-                g.FillPath(red, box);
+                png.CopyTo(copy);
+                using (Image logo = Image.FromStream(copy)) return new Bitmap(logo);
             }
-            using (GraphicsPath zi = new GraphicsPath(FillMode.Winding))
-            {
-                zi.AddRectangle(new Rectangle(237, 90, 38, 44));
-                zi.AddPolygon(Corners(109, 132, 403, 132, 403, 210, 365, 210, 365, 170, 147, 170, 147, 210, 109, 210));
-                zi.AddPolygon(Corners(168, 202, 346, 202, 346, 230, 275, 292, 237, 292, 237, 274, 291, 238, 168, 238));
-                zi.AddRectangle(new Rectangle(109, 286, 294, 38));
-                zi.StartFigure();
-                zi.AddLine(237, 286, 275, 286);
-                zi.AddBezier(275, 382, 275, 408, 260, 420, 232, 420);
-                zi.AddLine(184, 420, 180, 385);
-                zi.AddBezier(228, 385, 235, 385, 237, 382, 237, 375);
-                zi.CloseFigure();
-                zi.StartFigure();
-                zi.AddBezier(326f, 356.5f, 326f, 350.5f, 332.5f, 347f, 337.7f, 350f);
-                zi.AddBezier(383.5f, 377.5f, 388.5f, 380.5f, 388.5f, 387.5f, 383.5f, 390.5f);
-                zi.AddBezier(337.7f, 418f, 332.5f, 421f, 326f, 417.5f, 326f, 411.5f);
-                zi.CloseFigure();
-                g.FillPath(Brushes.White, zi);
-            }
-        }
-
-        private static Point[] Corners(params int[] xy)
-        {
-            Point[] points = new Point[xy.Length / 2];
-            for (int i = 0; i < points.Length; i++) points[i] = new Point(xy[2 * i], xy[2 * i + 1]);
-            return points;
         }
 
         internal static bool IsSpanishEnvironment()
@@ -608,9 +576,13 @@ namespace ZimuStreamSetup
             _logoBadge = new Panel();
             _logoBadge.Bounds = new Rectangle(28, 24, 52, 52);
             _logoBadge.BackColor = BgColor;
+            Image logo = LoadLogo();
             _logoBadge.Paint += delegate(object s, PaintEventArgs pe)
             {
-                DrawLogo(pe.Graphics, Math.Min(_logoBadge.ClientSize.Width, _logoBadge.ClientSize.Height));
+                int side = Math.Min(_logoBadge.ClientSize.Width, _logoBadge.ClientSize.Height);
+                pe.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                pe.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                pe.Graphics.DrawImage(logo, 0, 0, side, side);
             };
             Controls.Add(_logoBadge);
 

@@ -671,7 +671,7 @@
         estado_texto: "Listo",
         has_video: off.has_video,
         has_subs: off.has_subs,
-        thumb_url: off.thumb_data_url || "/youtube/icono-192.png",
+        thumb_url: off.thumb_data_url || "/youtube/icono-192.png?v=2",
         origen_chino: t("savedOfflineBadge"),
         saved_offline: true,
         local_only: true,
@@ -1056,6 +1056,8 @@
     state.shown = null;
     state.enLoadingFor = null;
     state.activeCueIndex = rec.video_blob ? -1 : 0;
+    if (rec.chino !== false) window.ZimuOffline.refreshReading(rec, await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2").catch(() => null));
+    if (state.activeVideoId !== rec.id) return;
     state.vocab = rec.vocab || null;
     state.fcKnown = new Set();
 
@@ -1095,7 +1097,7 @@
       rebuildFlashcardDeck();
       renderVocab();
     } else if (window.ZimuOffline && data.cues.length && !isForeign()) {
-      const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json").catch(() => null);
+      const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2").catch(() => null);
       const palabras = window.ZimuOffline.extractVocabFromCues(data.cues, { hskMax: 6, dict });
       state.vocab = { video_id: rec.id, ready: true, total: palabras.length, palabras };
       $("vocabTabCount").textContent = `(${palabras.length})`;
@@ -1369,7 +1371,7 @@
         } catch {}
       }
       if (!data && window.ZimuOffline) {
-        const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json");
+        const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2");
         data = window.ZimuOffline.lookupWordOrChars(clean, dict);
       }
       const hanTokens = ((data && data.tokens) || []).filter((tok) => tok.is_han);

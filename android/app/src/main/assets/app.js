@@ -1334,7 +1334,9 @@
     if (item && item.on_local) {
       try {
         localRec = await nativeCall("getLocalVideo", vid);
+        if (localRec.summary.chino !== false) window.ZimuOffline.refreshReading(localRec, await window.ZimuOffline.loadDict("mandarin-dict.json"));
       } catch {}
+      if (state.activeVideoId !== vid) return;
     }
 
     if (localRec && localRec.has_mp4 && localRec.media_url) {

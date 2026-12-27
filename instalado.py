@@ -22,12 +22,13 @@ NAME, ID, APP_ID = "Zimu Stream", "ZimuStream", "ZimuStream.App"
 OLD_NAMES = ("Zimu Subtitler", "Chino TV")
 OLD_ID, OLD_APP_ID = "ChinoTV", "ChinoTV.ControlPanel.App"
 OLD_FILES = ("Chino-TV.bat", "Instalar-Chino-TV.bat", "Chino-TV-Setup.exe", "Zimu-Subtitler-Setup.exe", "instalador/Instalar-Chino-TV.bat",
-             "instalador/Instalar-Chino-TV.ps1", "instalador/chino-tv.ico")
-ICON = "instalador\\zimu-stream.ico"
+             "instalador/Instalar-Chino-TV.ps1", "instalador/chino-tv.ico", "instalador/zimu-stream.ico")
+ICON = "instalador\\zimu.ico"  # si cambia el dibujo, cambiarle el nombre: Windows recuerda el de cada archivo y seguiria mostrando el de antes
 UNINSTALL = r"Microsoft\Windows\CurrentVersion\Uninstall"
 RUN = r"Microsoft\Windows\CurrentVersion\Run"
 APP_NAMES = r"Classes\AppUserModelId"
 SPANISH = 0x0A
+SHCNE_ASSOCCHANGED = 0x08000000
 
 
 def language(ids: tuple = ()) -> str:
@@ -225,10 +226,12 @@ def catch_up(here: Path, version: str, folders: list[Path] | None = None, hive: 
     else:
         return ""  # no es la copia instalada
     name = noted.get("DisplayName", "")
-    if entry == ID and name == NAME and not moved:
+    if entry == ID and name == NAME and not moved and noted.get("DisplayIcon") == str(here / ICON):
         return ""
     with contextlib.suppress(OSError):
         fix_shortcuts(here, before, shortcut_folders() if folders is None else folders)
+        if folders is None:
+            ctypes.windll.shell32.SHChangeNotify(SHCNE_ASSOCCHANGED, 0, None, None)  # que la barra de tareas y el Escritorio vuelvan a leer el icono
     run = _read(f"{hive}\\{RUN}")
     if run.get(ID) or run.get(OLD_ID):
         _write(f"{hive}\\{RUN}", {ID: command(here, "--minimized"), OLD_ID: None})

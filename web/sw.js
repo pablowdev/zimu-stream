@@ -1,18 +1,17 @@
 /* Service Worker de Zimu Stream — permite abrir la app y ver tus videos guardados sin conexion. */
-const CACHE_NAME = "zimu-25";
+const CACHE_NAME = "zimu-26";
 const APP_SHELL = [
   "/app/",
-  "/app/styles.css?v=25",
-  "/app/offline.js?v=25",
-  "/app/app.js?v=25",
-  "/app/ajustes.js?v=25",
-  "/app/enlaces.js?v=25",
-  "/app/formatos.js?v=25",
-  "/app/vistos.js?v=25",
-  "/app/mandarin-dict.json",
-  "/app/logo.svg",
-  "/youtube/icono-192.png",
-  "/youtube/icono-512.png",
+  "/app/styles.css?v=26",
+  "/app/offline.js?v=26",
+  "/app/app.js?v=26",
+  "/app/ajustes.js?v=26",
+  "/app/enlaces.js?v=26",
+  "/app/formatos.js?v=26",
+  "/app/vistos.js?v=26",
+  "/app/mandarin-dict.json?v=2",
+  "/youtube/icono-192.png?v=2",
+  "/youtube/icono-512.png?v=2",
 ];
 
 self.addEventListener("install", (event) => {

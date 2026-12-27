@@ -128,9 +128,15 @@
     const plainParts = [];
     const htmlParts = [];
     const srtParts = [];
+    let before = "5";
     for (const s of syls) {
-      const { marked, tone } = numberedSyllableToMarked(s);
+      let { marked, tone } = numberedSyllableToMarked(s);
       if (!marked) continue;
+      if (s === "r5") tone = before; // la r de 哪儿 va del color de la sílaba de antes
+      before = tone;
+      if (plainParts.length && /^[aeoāáǎàēéěèōóǒò]/.test(marked)) { // nǚ'ér
+        for (const x of [plainParts, htmlParts, srtParts]) x.push("'");
+      }
       plainParts.push(marked);
       htmlParts.push(`<span class="t${tone}">${escapeHtml(marked)}</span>`);
       srtParts.push(`<font color="${TONE_HEX[tone] || "#C8C8C8"}">${escapeHtml(marked)}</font>`);
@@ -153,11 +159,77 @@
     return out;
   }
 
+  // ---- Cómo se lee cada carácter en su frase. Es lo mismo que hace lectura.py en la PC, con las reglas que vienen en el diccionario
+  let _rules = null;
+
+  function rulesOf(d) {
+    if (_rules && _rules.from === d) return _rules;
+    const r = d.lee || {}, signs = r.signos || "\\s", never = "$^", byChar = {};
+    for (const ch of Object.keys(r.reglas || {})) {
+      byChar[ch] = r.reglas[ch].map(([a, b, syl]) => [new RegExp(`(?:${a})$`), new RegExp(`^(?:${b})`), syl]);
+    }
+    _rules = {
+      from: d, byChar, split: new Set(r.separar || []), digits: r.cifras || "", yiPairs: new Set(r.yi_cuales || []),
+      before: new RegExp(`[^${signs}]*$`), after: new RegExp(`^[“"‘'《「]?([^${signs}]*)`),
+      yiBefore: new RegExp(r.yi_antes || never), yiAfter: new RegExp(`^(?:${r.yi_despues || never})`), cannot: new RegExp(`^(?:${r.no_puede || never})`),
+    };
+    return _rules;
+  }
+
+  function readChar(text, i, d) {
+    const R = rulesOf(d), ch = text[i];
+    if (R.byChar[ch]) {
+      const before = text.slice(Math.max(0, i - 24), i).replace(/(\d)\s+$/, "$1").match(R.before)[0];
+      const after = text.slice(i + 1).match(R.after)[1];
+      for (const [a, b, syl] of R.byChar[ch]) if (a.test(before) && b.test(after)) return syl;
+    }
+    return (d.c || {})[ch] || "";
+  }
+
+  // [{w: "你好", s: ["ni3", "hao3"]}], y s: null para lo que no es chino
+  function readPhrase(simp, dict) {
+    const d = dict || _dictData || {}, R = rulesOf(d), parts = [];
+    const known = (w) => (!R.split.has(w) && ((d.w && d.w[w] && d.w[w][0]) || (d.p && d.p[w]))) || "";
+    for (let i = 0; i < simp.length;) {
+      let len = 1, s = null;
+      if (!HAN_RE.test(simp[i])) {
+        while (i + len < simp.length && !HAN_RE.test(simp[i + len])) len++;
+      } else {
+        for (len = Math.min(5, simp.length - i); len > 1 && !known(simp.slice(i, i + len)); len--);
+        s = len > 1 ? known(simp.slice(i, i + len)).split(" ") : [readChar(simp, i, d)];
+      }
+      parts.push({ w: simp.slice(i, i + len), s });
+      i += len;
+    }
+    // 一 y 不 cambian de tono según lo que viene después; 是不是, 看一看 y 听不懂 llevan el del medio neutro
+    const at = [];
+    parts.forEach((p, n) => (p.s ? p.w.split("") : ["\0"]).forEach((ch, k) => at.push([ch, n, k])));
+    const text = at.map((x) => x[0]).join(""), was = parts.map((p) => p.s && p.s.slice());
+    at.forEach(([ch, n, k], i) => {
+      if ((ch !== "一" && ch !== "不") || !was[n] || was[n][k].endsWith("5")) return;
+      const front = text.slice(Math.max(0, i - 4), i).split("\0").pop(), tail = text.slice(i + 1, i + 5).split("\0")[0];
+      const last = front.slice(-1), first = tail.slice(0, 1), falls = Boolean(tail) && was[at[i + 1][1]][at[i + 1][2]].endsWith("4");
+      let now = "";
+      if (last && last === first && first !== "一" && first !== "不" && (ch === "不" || (!R.digits.includes(first) && front.slice(-2, -1) !== "一"))) {
+        now = ch === "一" ? "yi5" : "bu5";
+      } else if (ch === "不") {
+        now = last && R.cannot.test(last + ch + tail) ? "bu5" : falls && first !== "不" ? "bu2" : "bu4";
+      } else {
+        const stays = !tail || (last && R.digits.includes(last)) || R.yiBefore.test(front) || R.yiAfter.test(tail) || (first === "日" && last === "月")
+          || (k > 0 && k === parts[n].w.length - 1 && !R.yiPairs.has(parts[n].w));
+        now = stays ? "yi1" : falls || first === "个" ? "yi2" : "yi4";
+      }
+      parts[n].s[k] = now;
+    });
+    return parts;
+  }
+
   function lookupWordOrChars(text, dict) {
     const d = dict || _dictData || { t2s: {}, c: {}, w: {} };
     const simp = toSimplified(text, d);
     const words = d.w || {};
-    const chars = d.c || {};
+    const syls = [];
+    for (const p of readPhrase(simp, d)) syls.push(...(p.s || p.w.split("").map(() => "")));
     const tokens = [];
     let i = 0;
     const n = simp.length;
@@ -182,13 +254,15 @@
         continue;
       }
 
-      // Segmentacion greedy (palabra mas larga 4 -> 1 en el diccionario HSK)
+      // La palabra más larga del diccionario, salvo las que casi siempre son dos: 都会 no suele ser «gran ciudad»
       let matched = null;
       let matchLen = 1;
-      const maxLen = Math.min(4, n - i);
+      const maxLen = Math.min(5, n - i);
       for (let len = maxLen; len >= 1; len--) {
         const sub = simp.slice(i, i + len);
-        if (words[sub]) {
+        const split = len > 1 && (rulesOf(d).split.has(sub) || (len === 2 && sub[0] === "不" && simp[i - 1] === sub[1]) // 敢不敢 no lleva 不敢
+          || (sub === "个人" && /[一二两三四五六七八九十百千万几多半]/.test(simp[i - 1] || ""))); // 两个人: «dos personas», no «individuo»
+        if (words[sub] && !split) {
           matched = words[sub];
           matchLen = len;
           break;
@@ -196,8 +270,11 @@
       }
 
       const sub = simp.slice(i, i + matchLen);
+      const read = syls.slice(i, i + matchLen);
+      const pyParts = numberedPinyinToParts(read.join(" "));
       if (matched) {
-        const pyParts = numberedPinyinToParts(matched[0]);
+        const other = d.otras && d.otras[sub] && d.otras[sub][read.join("")]; // 长 es «largo» o «crecer», según cómo se lee acá
+        if (other) matched = [matched[0], matched[1], ...other];
         tokens.push({
           hanzi: sub,
           is_han: true,
@@ -209,8 +286,6 @@
           significado_es: matched[3] || matched[2] || "",
         });
       } else {
-        const cPy = chars[sub] || "";
-        const pyParts = cPy ? numberedPinyinToParts(cPy) : { plain: "", html: "", srt: "" };
         tokens.push({
           hanzi: sub,
           is_han: true,
@@ -229,24 +304,22 @@
   }
 
   function annotateLine(zhText, dict) {
-    const res = lookupWordOrChars(zhText, dict);
-    const pyPlain = [];
-    const pyHtml = [];
-    const pySrt = [];
-    for (const tok of res.tokens) {
-      if (tok.is_han && tok.pinyin_plain) {
-        pyPlain.push(tok.pinyin_plain);
-        pyHtml.push(tok.pinyin_html);
-        pySrt.push(tok.pinyin_srt);
-      }
-    }
-    return {
-      zh: res.text,
-      py: pyPlain.join(" "),
-      pyc_html: pyHtml.join(" "),
-      pyc: pySrt.join(" "),
-      tokens: res.tokens,
-    };
+    const zh = toSimplified(zhText, dict);
+    const words = readPhrase(zh, dict).filter((p) => p.s).map((p) => numberedPinyinToParts(p.s.join(" "))).filter((p) => p.plain);
+    const line = (key) => words.map((p) => p[key]).join(" ");
+    return { zh, py: line("plain"), pyc_html: line("html"), pyc: line("srt") };
+  }
+
+  /* Un video guardado con una versión anterior trae el pinyin de entonces: al abrirlo se escribe de nuevo, y sus tarjetas se rehacen.
+     Se nota solo: la PC y el celular leen igual, así que si difiere en más de unos pocos renglones es de antes. */
+  function refreshReading(rec, dict) {
+    if (!rec || !dict || !dict.lee) return false;
+    const only = (s) => String(s || "").replace(/[^a-züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/gi, "").toLowerCase();
+    const lines = (rec.cues || []).filter((c) => c.py && HAN_RE.test(c.zh || "") && !/[a-z]/i.test(c.zh)).map((c) => [c, annotateLine(c.zh, dict)]);
+    if (lines.filter(([c, x]) => only(c.py) !== only(x.py)).length <= lines.length * 0.03) return false;
+    for (const [c, x] of lines) Object.assign(c, { py: x.py, pyc: x.pyc, pyc_html: x.pyc_html });
+    rec.vocab = null;
+    return true;
   }
 
   // ==================== PARSER SRT / VTT Y ALINEACION ====================
@@ -749,7 +822,9 @@
     numberedSyllableToMarked,
     numberedPinyinToParts,
     lookupWordOrChars,
+    readPhrase,
     annotateLine,
+    refreshReading,
     parseSrtOrVtt,
     buildCuesFromSrt,
     buildCuesFromPlainText,

@@ -6,6 +6,7 @@ Se engancha a server.py con un punto minimo (server.py#web).
 No maneja cookies ni sesiones de YouTube: si el descargador local (descargador/)
 esta abierto en 127.0.0.1, delega los pedidos de descarga a ese proceso separado.
 """
+import collections
 import hashlib
 import hmac
 import html
@@ -61,7 +62,6 @@ APP_FILES = {  # la interfaz: la ventana de la PC y el navegador
     "/app/offline.js": ("offline.js", _JS),
     "/app/sw.js": ("sw.js", _JS, {"Service-Worker-Allowed": "/"}),
     "/app/mandarin-dict.json": ("mandarin-dict.json", "application/json; charset=utf-8"),
-    "/app/logo.svg": ("logo.svg", "image/svg+xml"),  # de aca salen los demas: los .png, el .ico, el de Android y el del instalador
 }
 PUBLIC_PATHS |= set(APP_FILES)
 TOKEN_PREFIX_RE = re.compile(r"^/t/([A-Za-z0-9_-]{12,64})(/.*)?$")
@@ -75,8 +75,6 @@ ADDON_PATHS_RE = re.compile(r"/stremio/.+|/(?:completo|pinyin|espanol|hanzi)/srt
 _claves_lock = threading.Lock()
 _login_fails = {}
 _login_lock = threading.Lock()
-_gloss_cache = {}
-_gloss_lock = threading.Lock()
 _vocab_locks = {}
 _vocab_locks_guard = threading.Lock()
 
@@ -621,19 +619,62 @@ STREMIO_ANDROID_LANGS = {
 # coincida con el idioma de sus ajustes (de fábrica, inglés). Un addon no puede pedir que se prenda el suyo, así que en los
 # videos propios «Chinotri» va también con ese idioma. En películas y series no: ahí hay subtítulos en inglés de verdad.
 STREMIO_START_LANG = "eng"  # se cambia (o se saca, con "") en config.json -> "idioma_tele"
-STREMIO_ANDROID_HELP = {
-    "es": "«Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), «Chinoesp» (chino y español) y «Chino» (solo chino)",
-    "en": "«Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), «Chinoeng» (chino e inglés) y «Chino» (solo chino)",
-}
-
-
 STREMIO_ON_TIME = {"es": "Español a tiempo", "en": "English on time"}  # en Android dice "Zimu Stream", adentro de Español o English
 
-
-STREMIO_NOTES = {
-    "temporal": "Ojo: esta dirección cambia cada vez que se reinicia Zimu Stream en tu PC. Si la tele deja de encontrar el addon, volvé a instalarlo desde acá.",
-    "esta_pc": "Este enlace sirve solo para Stremio en esta PC. Para la tele, usá «Conectar Stremio en la TV» en la ventana de Zimu Stream.",
+# Lo que el addon cuenta de sí mismo. Lo más importante va primero: en la lista de addons de Stremio entran los primeros renglones.
+# Stremio guarda este texto al instalar: lo nuevo se ve cuando se vuelve a instalar.
+STREMIO_TEXTS = {
+    "es": {
+        "does": [
+            ("Subtítulos a tiempo", "En cualquier película o serie, acomoda los que están corridos, los traduce con IA si solo hay en otro "
+                                    "idioma y, si no hay ninguno, los crea escuchando el video. Con o sin RealDebrid."),
+            ("Para aprender chino", "中文 + Pinyin + Español, 中文 + Pinyin, 中文 + Español o 中文 solo, con un color para cada tono."),
+            ("Tus videos", "Una fila con los que agregaste de YouTube, Bilibili, TikTok y {more} sitios más, y con tus propias películas."),
+        ],
+        "modes": "Los ves como más te sirva, con un color para cada tono:",
+        "pc": "Lo prepara todo tu PC, que tiene que estar prendida. Las apps para la PC, la tele y el celular están en zimu.stream.",
+        "title": "Zimu Stream en Stremio",
+        "how": "Entrá a Stremio con tu cuenta, la misma de tu tele, y tocá el botón. Es un solo addon y se instala una sola vez.",
+        "button": "📺 Instalar Zimu Stream en Stremio",
+        "where": "En la tele, abrí Subtítulos. El que va a tiempo es «Zimu Stream», dentro de Español. Los de chino son cuatro renglones "
+                 "seguidos: «Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), «Chinoesp» (chino y español) y «Chino» (solo chino). "
+                 "En tus videos, Chinotri se pone solo: es el renglón «English».",
+        "before": "¿Tenías «Zimu Subtitler» o «Chino TV»? Este los reemplaza: desinstalalos después.",
+        "only": "中文 solo",
+        "temporal": "Ojo: esta dirección cambia cada vez que se reinicia Zimu Stream en tu PC. Si la tele deja de encontrar el addon, volvé a instalarlo desde acá.",
+        "esta_pc": "Este enlace sirve solo para Stremio en esta PC. Para la tele, abrí Configuración > Stremio en la ventana de Zimu Stream.",
+    },
+    "en": {
+        "does": [
+            ("Subtitles on time", "In any movie or show, it syncs the ones that are off, translates them with AI if they only exist in "
+                                  "another language and, if there are none, creates them by listening to the video. With or without RealDebrid."),
+            ("For learning Chinese", "中文 + Pinyin + English, 中文 + Pinyin, 中文 + English or 中文 only, with a color for each tone."),
+            ("Your videos", "A row with the ones you added from YouTube, Bilibili, TikTok and {more} more sites, and your own movies."),
+        ],
+        "modes": "See them the way that suits you, with a color for each tone:",
+        "pc": "Your PC does all the work, so it has to be on. Get the PC, TV and phone apps at zimu.stream.",
+        "title": "Zimu Stream in Stremio",
+        "how": "Open Stremio with your account, the same one as your TV, and tap the button. It's a single addon and you install it just once.",
+        "button": "📺 Install Zimu Stream in Stremio",
+        "where": "On your TV, open Subtitles. The one that is on time is “Zimu Stream”, under English. The Chinese ones are four entries in a "
+                 "row: “Chinotri” (all three lines), “Chinopin” (Chinese and pinyin), “Chinoeng” (Chinese and English) and “Chino” (Chinese "
+                 "only). In your videos, Chinotri turns on by itself: it is the “English” entry.",
+        "before": "Did you have “Zimu Subtitler” or “Chino TV”? This one replaces them: uninstall them afterwards.",
+        "only": "中文 only",
+        "temporal": "Heads up: this address changes every time Zimu Stream restarts on your PC. If your TV stops finding the addon, install it again from here.",
+        "esta_pc": "This link only works for Stremio on this PC. For your TV, open Settings > Stremio in the Zimu Stream window.",
+    },
 }
+
+
+def _stremio_does(srv):
+    """[(título, texto)]: las tres cosas que hace el addon, en el idioma elegido."""
+    return [(title, text.format(more=len(srv.enlaces.NOMBRES) - 3)) for title, text in STREMIO_TEXTS[srv.idioma()]["does"]]
+
+
+def stremio_description(srv):
+    does = [f"{title}: {text[0].lower()}{text[1:]}" for title, text in _stremio_does(srv)]
+    return "\n".join([*does, STREMIO_TEXTS[srv.idioma()]["pc"]])
 
 
 def _stremio_addons(srv, base, is_remote=False):
@@ -657,46 +698,48 @@ def _stremio_addons(srv, base, is_remote=False):
         "primary": True,
         "direccion": direccion,
         "name": "Zimu Stream",
-        "description": "Los 4 modos de subtítulos y tu fila «Zimu Stream» con tus videos.",
         "manifest": allinone_man,
         "install_url": install(allinone_man),
     }]
 
 
 def _stremio_install_page(srv, base, is_remote=False):
-    primary = _stremio_addons(srv, base, is_remote)[0]
-    aviso = STREMIO_NOTES.get(primary["direccion"], "")
-    aviso = f'<p class="note" style="color:#e3b341">{html.escape(aviso)}</p>' if aviso else ""
-    lengua = {"es": "Español", "en": "English"}[srv.idioma()]
-    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+    primary, says = _stremio_addons(srv, base, is_remote)[0], STREMIO_TEXTS[srv.idioma()]
+    esc, lengua = html.escape, {"es": "Español", "en": "English"}[srv.idioma()]
+    tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in (f"中文 + Pinyin + {lengua}", "中文 + Pinyin", f"中文 + {lengua}", says["only"]))
+    does = "".join(f'<li><span class="icon">{icon}</span><div><b>{esc(title)}</b>{esc(says["modes"] if n == 1 else text)}{"<br>" + tags if n == 1 else ""}</div></li>'
+                   for n, (icon, (title, text)) in enumerate(zip("⏱️ 字 🎬".split(), _stremio_does(srv))))
+    aviso = says.get(primary["direccion"], "")
+    aviso = f'<p class="note warn">{esc(aviso)}</p>' if aviso else ""
+    return f"""<!doctype html><html lang="{srv.idioma()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f17">
-<title>Conectar Zimu Stream con Stremio</title>
+<title>{esc(says["title"])}</title>
 <style>
 body{{margin:0;background:#0b0f17;color:#f3f6fc;font-family:system-ui,-apple-system,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}}
-.card{{width:100%;max-width:500px;background:#121824;border:1px solid #243045;border-radius:16px;padding:24px}}
+.card{{width:100%;max-width:540px;background:#121824;border:1px solid #243045;border-radius:16px;padding:24px}}
 .brand{{display:flex;align-items:center;gap:10px;margin-bottom:14px}}
 .brand img{{width:36px;height:36px}}
 h1{{margin:0;font-size:1.25rem}}
-p{{color:#93a1b8;line-height:1.5;font-size:.94rem;margin:8px 0 14px}}
-.tags{{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}}
-.tag{{background:#182132;border:1px solid #243045;border-radius:999px;padding:4px 10px;font-size:.8rem;color:#dce6f7}}
+p,li{{color:#93a1b8;line-height:1.5;font-size:.94rem}}
+p{{margin:8px 0 14px}}
+ul{{list-style:none;margin:18px 0;padding:0}}
+li{{display:flex;gap:12px;margin:0 0 14px}}
+li b{{display:block;color:#f3f6fc}}
+.icon{{flex:none;width:26px;text-align:center;font-size:1.1rem;color:#e5484d;font-weight:700}}
+.tag{{display:inline-block;background:#182132;border:1px solid #243045;border-radius:999px;padding:3px 10px;margin:8px 6px 0 0;font-size:.8rem;color:#dce6f7}}
 .btn{{display:block;text-align:center;padding:13px 18px;border-radius:11px;background:#e5484d;color:#fff;text-decoration:none;font-weight:700;font-size:1rem}}
 .btn:hover{{background:#f0555a}}
-.note{{font-size:.82rem;color:#93a1b8;margin-top:12px;text-align:center}}
+.note{{font-size:.82rem;margin:12px 0 0}}
+.warn{{color:#e3b341}}
 </style></head><body><div class="card">
-<div class="brand"><img src="/app/logo.svg" alt=""><h1>Conectar Zimu Stream con Stremio</h1></div>
-<p>Asegurate de tener tu sesión de Stremio iniciada (la misma de tu tele) y tocá el botón de abajo. Instala todo junto de una sola vez:</p>
-<div class="tags">
-  <span class="tag">中文 + Pinyin + {lengua}</span>
-  <span class="tag">中文 + Pinyin</span>
-  <span class="tag">中文 + {lengua}</span>
-  <span class="tag">中文 solo</span>
-  <span class="tag">🎬 Tu fila «Zimu Stream»</span>
-</div>
-<a class="btn" href="{html.escape(primary["install_url"])}">📺 Instalar Zimu Stream en Stremio</a>
-<p class="note">En la tele, en Subtítulos, son cuatro renglones seguidos: {STREMIO_ANDROID_HELP[srv.idioma()]}. En tus videos, Chinotri se pone solo: es el renglón «English».</p>
+<div class="brand"><img src="/youtube/icono-192.png?v=2" alt=""><h1>{esc(says["title"])}</h1></div>
+<p>{esc(says["how"])}</p>
+<ul>{does}</ul>
+<a class="btn" href="{esc(primary["install_url"])}">{esc(says["button"])}</a>
 {aviso}
+<p class="note">{esc(says["where"])}</p>
+<p class="note">{esc(says["before"])} {esc(says["pc"])}</p>
 </div></body></html>"""
 
 
@@ -708,8 +751,8 @@ def _handle_stremio_allinone(handler, srv, path):
             "id": "stream.zimu.addon",
             "version": srv.VERSION,
             "name": "Zimu Stream",
-            "description": "Los 4 modos de subtítulos (中文+Pinyin+Español, 中文+Pinyin, 中文+Español, 中文 solo) y tus videos de Zimu Stream.",
-            "logo": f"{base}/youtube/icono-192.png",
+            "description": stremio_description(srv),
+            "logo": f"{base}/youtube/icono-192.png?v=2",
             "resources": [
                 "catalog",
                 {"name": "meta", "types": ["movie"], "idPrefixes": [srv.YT_PREFIX]},
@@ -888,31 +931,7 @@ def video_playback_data(srv, vid, want_en=False):
 
 
 # ---------------------------------------------------------------- diccionario y vocabulario HSK
-def _translate_meanings_cached(srv, meanings_list):
-    """Traduce acepciones ingles->espanol reusando cache en memoria para respuestas instantaneas."""
-    missing_idx = []
-    missing_vals = []
-    out = [None] * len(meanings_list)
-    with _gloss_lock:
-        for i, ms in enumerate(meanings_list):
-            key = tuple(ms)
-            if not ms:
-                out[i] = []
-            elif key in _gloss_cache:
-                out[i] = list(_gloss_cache[key])
-            else:
-                missing_idx.append(i)
-                missing_vals.append(ms)
-    if missing_vals:
-        translated = srv.translate_glosses(missing_vals)
-        with _gloss_lock:
-            for idx, ms, tr in zip(missing_idx, missing_vals, translated):
-                _gloss_cache[tuple(ms)] = list(tr)
-                out[idx] = list(tr)
-    return out
-
-
-SUELTAS = set("很不没太也都就还再最更真好多了的得地着过个只来去上下里这那一")
+SUELTAS = set("很不没太也都就还再最更真好多了的得地着过个只来去上下里这那哪每几一两三四五六七八九十百千万第我你他她它您咱会要想能敢看说叫问把被让给跟对从人")
 
 
 def _en_partes(word, hsk):
@@ -924,48 +943,67 @@ def _en_partes(word, hsk):
             return [word]
         partes.append(word[i:i + n])
         i += n
-    return partes if all(len(p) > 1 or p in SUELTAS for p in partes) or any(p in SUELTAS for p in partes) else [word]
+    return partes if any(len(p) > 1 or p in SUELTAS for p in partes) else [word]
+
+
+def _juntar(words, otras):
+    """早上 + 好 -> 早上好: las de instalador/otras_palabras.txt se explican enteras."""
+    out, i = [], 0
+    while i < len(words):
+        n = next((n for n in range(min(4, len(words) - i), 1, -1) if "".join(words[i:i + n]) in otras), 1)
+        w = "".join(words[i:i + n])
+        i += n
+        out += ["不", w[1:]] if len(w) == 2 and w[0] == "不" and out and out[-1] == w[1] else [w]  # 敢不敢: «¿te animás o no?», no 不敢
+    return out
 
 
 def lookup_chinese(srv, text):
-    """Segmenta una frase o palabra china y devuelve pinyin con tonos, HSK y significado."""
+    """Segmenta una frase o palabra china y devuelve pinyin con tonos, HSK y significado, segun como se lee cada palabra en esa frase."""
     raw = (text or "").strip()[:240]
     if not raw:
         return {"text": "", "tokens": []}
     t = srv.tools()
-    hsk = srv.hsk_table()
+    hsk, otras = srv.hsk_table(), srv.otras_palabras()
     simp = t["t2s"].convert(raw)
-    words = [p for w in t["jieba"].cut(simp) if w.strip() for p in ([w] if w in hsk or not srv.HAN_WORD.fullmatch(w) else _en_partes(w, hsk))]
+    conocidas = collections.ChainMap(hsk, otras)
+    words = _juntar([p for w in t["lector"].cortar(simp)
+                     for p in ([w] if w in conocidas or not srv.HAN_WORD.fullmatch(w) else _en_partes(w, conocidas))], otras)
+    silabas, pos = srv.silabas(simp), 0
 
     tokens = []
-    en_lists = []
+    glosses = []
     han_indices = []
     for w in words:
+        suyas = silabas[pos:pos + len(w)]
+        pos += len(w)
+        if not w.strip():
+            continue
         if not srv.HAN.search(w):
             tokens.append({"hanzi": w, "is_han": False})
             continue
-        parts = srv.pinyin_parts(w)
-        py_html = srv.render_pinyin(parts, srv.syl_span)
-        py_plain = srv.render_pinyin(parts, srv.syl_plain)
         entry = hsk.get(w)
-        meanings_en = srv.acepciones(entry, w) if entry else []
+        lee = srv.lectura_en_lista(entry, w, suyas) if entry else ""
+        meanings_en = srv.acepciones(entry, w, lee) if entry else []
         tok = {
             "hanzi": w,
             "is_han": True,
-            "pinyin_html": py_html,
-            "pinyin_plain": py_plain,
+            "pinyin_html": srv.silabas_html(suyas),
+            "pinyin_plain": srv.silabas_html(suyas, srv.syl_plain),
             "nivel": entry["nivel"] if entry else None,
             "significado_en": "; ".join(meanings_en),
             "significado_es": "",
         }
+        if not entry and w in otras:
+            nivel, tok["significado_en"], tok["significado_es"] = otras[w]
+            tok["nivel"] = nivel or None
+            tokens.append(tok)
+            continue
         han_indices.append(len(tokens))
-        en_lists.append(meanings_en)
+        glosses.append((w, meanings_en, lee))
         tokens.append(tok)
 
-    if en_lists:
-        es_lists = _translate_meanings_cached(srv, en_lists)
-        for ti, es_ms in zip(han_indices, es_lists):
-            tokens[ti]["significado_es"] = "; ".join(es_ms)
+    for ti, es_ms in zip(han_indices, srv.significados_de(glosses)):
+        tokens[ti]["significado_es"] = "; ".join(es_ms)
 
     return {"text": simp, "tokens": tokens}
 
@@ -989,7 +1027,7 @@ def video_vocab_data(srv, vid, hsk_max=6, limit=120, want_en=False):
 
     with _vocab_lock(vid):
         cached = srv.read_json(cache_path)
-        if not cached or cached.get("src_mtime") != src_mtime or cached.get("significados") != 2:
+        if not cached or cached.get("src_mtime") != src_mtime or cached.get("significados") != 3:
             t = srv.tools()
             hsk = srv.hsk_table()
             counts, where = {}, {}
@@ -1011,7 +1049,6 @@ def video_vocab_data(srv, vid, hsk_max=6, limit=120, want_en=False):
             glosses = []
             for level, _q, neg_n, w in ranked:
                 entry = hsk[w]
-                meanings_en = srv.acepciones(entry, w)
 
                 def ex_rank(k):
                     c = d["cues"][k]
@@ -1020,11 +1057,14 @@ def video_vocab_data(srv, vid, hsk_max=6, limit=120, want_en=False):
 
                 ci = min(where[w], key=ex_rank)
                 c = d["cues"][ci]
+                suyas = srv.en_su_frase(w, c["zh"])
+                lee = srv.lectura_en_lista(entry, w, suyas)
+                meanings_en = srv.acepciones(entry, w, lee)
                 ctx_html = html.escape(c["zh"]).replace(html.escape(w), f"<b>{html.escape(w)}</b>", 1)
                 words.append({
                     "hanzi": w,
-                    "pinyin_html": srv.render_pinyin(srv.pinyin_parts(w), srv.syl_span),
-                    "pinyin_plain": srv.render_pinyin(srv.pinyin_parts(w), srv.syl_plain),
+                    "pinyin_html": srv.silabas_html(suyas),
+                    "pinyin_plain": srv.silabas_html(suyas, srv.syl_plain),
                     "nivel": level,
                     "frecuencia": -neg_n,
                     "significado_en": "; ".join(meanings_en),
@@ -1040,17 +1080,15 @@ def video_vocab_data(srv, vid, hsk_max=6, limit=120, want_en=False):
                     "tiempo_ms": int(c.get("a") or 0),
                     "tiempo_str": fmt_mmss(c.get("a") or 0),
                 })
-                glosses.append(meanings_en)
+                glosses.append((w, meanings_en, lee))
 
-            if glosses:
-                es_lists = _translate_meanings_cached(srv, glosses)
-                for wd, es_ms in zip(words, es_lists):
-                    wd["significado_es"] = "; ".join(es_ms)
+            for wd, es_ms in zip(words, srv.significados_de(glosses)):
+                wd["significado_es"] = "; ".join(es_ms)
 
             cached = {
                 "v": srv.DATA_VERSION,
                 "src_mtime": src_mtime,
-                "significados": 2,  # cambia cuando cambia como se eligen, para que se armen de nuevo
+                "significados": 3,  # cambia cuando cambia como se eligen, para que se armen de nuevo
                 "palabras": words,
             }
             srv.write_json(cache_path, cached)

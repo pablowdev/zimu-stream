@@ -45,6 +45,7 @@ import arreglo
 import copias
 import enlaces
 import instalado
+import lectura
 import propios
 import teles
 import traductor
@@ -67,7 +68,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: la tele lo muestra dentro del grupo "Chino / 中文"
 
@@ -307,13 +308,14 @@ def tools():
             import jieba
             import opencc
             from pypinyin import Style, pinyin
+            from pypinyin.constants import PHRASES_DICT
 
             jieba.setLogLevel(60)
             jieba.initialize()
             _tools["jieba"] = jieba
             _tools["t2s"] = opencc.OpenCC("t2s")
-            _tools["py_mark"] = lambda w: [x[0] for x in pinyin(w, style=Style.TONE)]
-            _tools["py_num"] = lambda w: [x[0] for x in pinyin(w, style=Style.TONE3, neutral_tone_with_five=True)]
+            _tools["lector"] = lectura.Lector(jieba, lambda w: [x[0] for x in pinyin(w, style=Style.TONE3, neutral_tone_with_five=True)],
+                                              PHRASES_DICT.__contains__, {w: lecturas_de(e) for w, e in hsk_table().items() if len(w) > 1})
             _tools["zh_en"] = Model("zh", "en")
             _tools["en_es"] = Model("en", "es")
         return _tools
@@ -352,14 +354,31 @@ def syl_span(mark, num):
     return f'<span class="t{t}">{mark}</span>' if t else mark
 
 
+def silabas(text):
+    """Como se lee cada caracter de una frase: ["ni3", "hao3", None].  None: lo que no es chino."""
+    return [s for word, ss in tools()["lector"].leer(text) for s in (ss or [None] * len(word))]
+
+
+def silabas_html(syls, fmt=None):
+    """Las de una palabra, juntas y con su color."""
+    return render_pinyin([_syl(syls)], fmt or syl_span)
+
+
+def _syl(syls):
+    out = []
+    for s in syls:
+        # la r de 哪儿 se pega a la silaba de antes, y va del mismo color
+        out.append((lectura.marcar(s), "r" + out[-1][1][-1:] if s == "r5" and out else s) if lectura.SILABA.fullmatch(s) else (s, ""))
+    return {"syl": out}
+
+
 def pinyin_parts(text):
-    """Separa en palabras (jieba) y devuelve [{'syl': [(marca, numero)]} | {'text', 'glue'}].
+    """Separa en palabras y devuelve [{'syl': [(marca, numero)]} | {'text', 'glue'}].
     glue: 'prev' = signo que va pegado a la palabra anterior, 'next' = pegado a la siguiente."""
-    t = tools()
     parts = []
-    for word in t["jieba"].cut(text):
-        if HAN.search(word):
-            parts.append({"syl": list(zip(t["py_mark"](word), t["py_num"](word)))})
+    for word, syls in tools()["lector"].leer(text):
+        if syls:
+            parts.append(_syl(syls))
             continue
         raw = word.strip()
         w = raw.translate(PUNCT).strip()
@@ -788,7 +807,25 @@ def stage1_cues(parsed):
         else:  # linea sin chino (creditos, musica...)
             zh, py, pyc, en = " ".join(c["lines"]), "", "", ""
         cues.append({"a": c["a"], "b": c["b"], "zh": zh, "py": py, "pyc": pyc, "en": en, "en_src": "en" if en else "", "es": "", "es_src": ""})
-    return {"v": DATA_VERSION, "cues": cues}
+    return {"v": DATA_VERSION, "lectura": lectura.VERSION, "cues": cues}
+
+
+def pinyin_al_dia():
+    """Cuando cambian las reglas de lectura.py, rehace el pinyin de lo que ya estaba preparado. Los tiempos y la traduccion quedan igual."""
+    for name in os.listdir(CACHE):
+        path = os.path.join(CACHE, name)
+        d = read_json(path) if re.fullmatch(r"(yt_.+|[0-9a-f]{40})\.json", name) else None
+        if not isinstance(d, dict) or d.get("v") != DATA_VERSION or d.get("lectura") == lectura.VERSION or "idioma" in d:
+            continue
+        with klock(("yt", name[3:-5]) if name.startswith("yt_") else d.get("src")):
+            d = read_json(path)
+            for c in d["cues"]:
+                if c.get("pyc"):
+                    parts = pinyin_parts(c["zh"])
+                    c.update(py=render_pinyin(parts, syl_plain), pyc=render_pinyin(parts, syl_font))
+            d["lectura"] = lectura.VERSION
+            write_json(path, d)
+        log(f"pinyin al dia: {name} ({len(d['cues'])} lineas)")
 
 
 def _aligned(cues, sources, label=None, chinese=False):
@@ -1349,6 +1386,7 @@ def anki_collection(conf):
 def hsk_table():
     """Palabra -> {nivel, q (frecuencia, menor = mas comun), formas} de la lista HSK (data/hsk_complete.min.json)."""
     if not _hsk:
+        table = {}
         for e in read_json(os.path.join(DATA, "hsk_complete.min.json")) or []:
             levels = e.get("l", [])
             for prefix in ("t", "n", "o"):  # t: HSK 2025 (como el mazo de Anki), n: HSK 3.0, o: HSK 2.0
@@ -1356,17 +1394,58 @@ def hsk_table():
                 if nums:
                     break
             if nums:
-                _hsk[e["s"]] = {"nivel": min(nums), "q": e.get("q", 10 ** 6), "f": e.get("f", []), "verbo": "".join(e.get("p", [])[:1]).startswith("v")}
+                table[e["s"]] = {"nivel": min(nums), "q": e.get("q", 10 ** 6), "f": e.get("f", []), "verbo": "".join(e.get("p", [])[:1]).startswith("v")}
+        _hsk.update(table)  # de una sola vez: puede haber otro pidiendola
     return _hsk
 
 
-def _norm_num(s):
-    return re.sub(r"\s+", "", s.lower().replace("u:", "v").replace("ü", "v"))
+def lecturas_de(e):
+    """Como se lee una entrada de la lista HSK: 长 -> ["chang2", "zhang3"].  Los apellidos y otros nombres propios, solo si no hay mas."""
+    todas = [(lectura.normal(i.get("n", "")), i.get("y", "")[:1].isupper()) for i in (f.get("i") or {} for f in e.get("f") or [])]
+    return list(dict.fromkeys(n for n, propio in todas if n and not propio)) or list(dict.fromkeys(n for n, _ in todas if n))
 
 
-def acepciones(e, word):
-    """Hasta 4 significados en ingles de una entrada de la lista HSK, segun como se pronuncia la palabra."""
-    ours = _norm_num("".join(tools()["py_num"](word)))
+def lectura_en_lista(e, word, syls=None):
+    """Cual de las lecturas de la lista es la de esta palabra en su frase (syls): la misma, la que cambia solo en algun tono o la primera."""
+    ours = list(syls or silabas(word))
+    # el tono de 一 y 不 depende de lo que sigue: no dice nada
+    seen = lambda ss: [s[:-1] if ch in "一不" else s for ch, s in zip(word, ss)] if len(ss) == len(word) else ss
+    return min(lecturas_de(e), default="", key=lambda n: (seen(lectura.SILABA.findall(n)) != seen(ours),
+                                                          re.sub(r"\d", "", n) != re.sub(r"\d", "", "".join(ours))))
+
+
+_significados, _otras = {}, {}
+
+
+def otras_palabras():
+    """Las de todos los días que no están en la lista HSK: 你好, 美国, 有点 -> [nivel (0: ninguno), en inglés, en español]."""
+    if not _significados:
+        d = read_json(os.path.join(DATA, "significados.json")) or {}
+        _otras.update(d.get("otras") or {})
+        _significados.update(d.get("es") or {"": ""})  # al final: es lo que dice que ya están las dos
+    return _otras
+
+
+def significados(word, meanings, ours, lang="es"):
+    """Lo que quiere decir una palabra, para mostrar: ["crecer", "jefe"].  meanings y ours: ver acepciones y lectura_en_lista.
+    El español sale de data/significados.json (lo arma instalador/armar_diccionario.py)."""
+    if lang != "es" or not meanings:
+        return meanings
+    otras_palabras()
+    ready = _significados.get(f"{word}|{ours}") or _significados.get(word)
+    return ready.split("; ") if ready else None
+
+
+# la lista solo dice "variante de otra": sin esto se quedan sin significado
+SIN_INGLES = {
+    "纯朴": ["simple and honest"], "辞典": ["dictionary"], "得意扬扬": ["very pleased with oneself"], "火暴": ["hot-tempered", "lively"],
+    "纪录": ["record"], "啰唆": ["to talk too much", "long-winded"], "贤惠": ["(of a wife) kind and good"], "做证": ["to testify"],
+}
+
+
+def acepciones(e, word, ours=None):
+    """Hasta 4 significados en ingles de una entrada de la lista HSK, los de esa lectura (ver lectura_en_lista)."""
+    ours = ours or lectura_en_lista(e, word)
     grupos = {}
     for f in e.get("f") or []:
         ms = [g for g in (x.strip() for m in f.get("m", []) for x in m.split(";"))
@@ -1374,9 +1453,9 @@ def acepciones(e, word):
         i = f.get("i", {})
         # los que van con mayuscula son nombres propios, y la lista los trae primero: 坐 es "sentarse", no "apellido Zuo"
         if ms:
-            grupos.setdefault((_norm_num(i.get("n", "")) != ours, i.get("y", "")[:1].isupper()), []).append(ms)
+            grupos.setdefault((lectura.normal(i.get("n", "")) != ours, i.get("y", "")[:1].isupper()), []).append(ms)
     if not grupos:
-        return []
+        return SIN_INGLES.get(word, [])
     listas = grupos[min(grupos)]
     if e.get("verbo") and not any(g.startswith("to ") for ms in listas for g in ms[:4]):  # 带: "cinta, banda..." y recien despues "llevar"
         listas = [ms[:1] + sorted(ms[1:], key=lambda g: not g.startswith("to ")) for ms in listas]
@@ -1436,6 +1515,21 @@ def translate_glosses(glosses):
                 clean.append(r)
         out.append(clean)
     return out
+
+
+def significados_de(words, lang="es"):
+    """[(palabra, significados en ingles, lectura)] -> los que se muestran.  Lo que no esta en el diccionario se traduce en el momento."""
+    out = [significados(w, ms, ours, lang) for w, ms, ours in words]
+    todo = [k for k, x in enumerate(out) if x is None]
+    for k, x in zip(todo, translate_glosses([words[k][1] for k in todo]) if todo else []):
+        out[k], _significados["|".join(words[k][::2])] = x, "; ".join(x)
+    return out
+
+
+def en_su_frase(word, line):
+    """Como se lee la palabra adentro de esa frase."""
+    k = line.find(word)
+    return silabas(line)[k:k + len(word)] if k >= 0 else silabas(word)
 
 
 def video_title(kind, vid):
@@ -1500,7 +1594,6 @@ def build_job(kind, vid, i, conf):
     words, glosses = [], []
     for level, _q, _n, w in ranked:
         e = hsk[w]
-        meanings = acepciones(e, w)
         # la frase de ejemplo: preferir la traduccion humana y frases ni muy cortas ni muy largas (~12 caracteres)
         def ex_rank(k):
             c = d["cues"][k]
@@ -1509,6 +1602,9 @@ def build_job(kind, vid, i, conf):
 
         ci = min(where[w], key=ex_rank)
         c = d["cues"][ci]
+        syls = en_su_frase(w, c["zh"])
+        ours = lectura_en_lista(e, w, syls)
+        meanings = acepciones(e, w, ours)
         ctx = html.escape(c["zh"]).replace(w, f"<b>{w}</b>", 1)
         es_ctx = html.escape(c[lang])
         if c.get(lang + "_src") != lang:
@@ -1518,7 +1614,7 @@ def build_job(kind, vid, i, conf):
         stamp = f"{hh}:{mm:02d}:{ss:02d}" if hh else f"{mm}:{ss:02d}"
         words.append({
             "Hanzi": w,
-            "Pinyin": render_pinyin(pinyin_parts(w), syl_span),
+            "Pinyin": silabas_html(syls),
             "en": "; ".join(meanings),
             "nivel": level,
             "Contexto": ctx,
@@ -1526,9 +1622,9 @@ def build_job(kind, vid, i, conf):
             "ContextoEs": es_ctx,
             "Fuente": html.escape(" · ".join(x for x in (name, ep, stamp) if x)),
         })
-        glosses.append(meanings)
+        glosses.append((w, meanings, ours))
     # significados al espanol; el ingles original queda debajo, mas chico
-    for wd, es_list in zip(words, translate_glosses(glosses) if lang == "es" else glosses):
+    for wd, es_list in zip(words, significados_de(glosses, lang)):
         en = html.escape(wd.pop("en"))
         wd["Significado"] = html.escape("; ".join(es_list)) + (f'<div class="en">{en}</div>' if en and lang == "es" else "")
     slug = re.sub(r"[^0-9a-z]+", "_", deck.lower()).strip("_") or "video"
@@ -2710,7 +2806,7 @@ def yt_meta(e, full=False, base=""):
     state = YT_STATES.get(e.get("estado"), e.get("estado") or "")
     desc = " · ".join(x for x in (e.get("canal"), f"{dur // 60}:{dur % 60:02d}" if dur else "", state) if x)
     meta = {"id": YT_PREFIX + vid, "type": "movie", "name": e.get("titulo") or vid, "posterShape": "landscape",
-            "poster": yt_thumb(e, base) or f"{base}/youtube/icono-512.png", "description": desc, "releaseInfo": (e.get("fecha") or "")[:4]}
+            "poster": yt_thumb(e, base) or f"{base}/youtube/icono-512.png?v=2", "description": desc, "releaseInfo": (e.get("fecha") or "")[:4]}
     if full:
         meta.update(background=f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg" if en_youtube(e) else yt_thumb(e, base),
                     runtime=f"{max(1, dur // 60)} min" if dur else None,
@@ -2734,7 +2830,7 @@ def yt_page(base, msg=""):
         if e.get("local"):
             extra = f"Archivo: {os.path.basename(e.get('archivo') or '')}" + (f" · {extra}" if extra else "")
         rows.append(
-            f'<li><img src="{html.escape(yt_thumb(e) or "/youtube/icono-192.png")}" alt=""><div><b>{html.escape(e.get("titulo") or vid)}</b>'
+            f'<li><img src="{html.escape(yt_thumb(e) or "/youtube/icono-192.png?v=2")}" alt=""><div><b>{html.escape(e.get("titulo") or vid)}</b>'
             f'<br><span>{html.escape(e.get("canal") or "")}{" · %d:%02d" % (dur // 60, dur % 60) if dur else ""}'
             f' · <i>{html.escape(YT_STATES.get(e.get("estado"), ""))}</i></span>'
             f'<br><small>{html.escape(extra)}</small>'
@@ -2775,9 +2871,9 @@ subcarpeta) y aparece solo. Si al lado hay subtítulos <b>.zh-Hans.srt</b>, <b>.
 YT_WEBMANIFEST = {
     "name": "Zimu Stream", "short_name": "Zimu Stream", "start_url": "/youtube/", "scope": "/youtube/",
     "display": "standalone", "background_color": "#0b0f17", "theme_color": "#0b0f17",
-    "icons": [{"src": "/youtube/icono-192.png", "sizes": "192x192", "type": "image/png"},
-              {"src": "/youtube/icono-512.png", "sizes": "512x512", "type": "image/png"},
-              {"src": "/youtube/icono-512-cuadrado.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+    "icons": [{"src": "/youtube/icono-192.png?v=2", "sizes": "192x192", "type": "image/png"},
+              {"src": "/youtube/icono-512.png?v=2", "sizes": "512x512", "type": "image/png"},
+              {"src": "/youtube/icono-512-cuadrado.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     "share_target": {"action": "/youtube/compartir", "method": "GET",
                      "params": {"title": "title", "text": "text", "url": "url"}},
 }
@@ -2966,7 +3062,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, yt_page(self.base(), (query.get("ok") or [""])[0]), "text/html; charset=utf-8")
         if path == "/youtube/manifest.json":
             return self.send_json({**YOUTUBE_ADDON, "version": VERSION, "resources": ["catalog", "meta", "stream"],
-                                   "types": ["movie"], "idPrefixes": [YT_PREFIX], "logo": f"{self.base()}/youtube/icono-192.png",
+                                   "types": ["movie"], "idPrefixes": [YT_PREFIX], "logo": f"{self.base()}/youtube/icono-192.png?v=2",
                                    "catalogs": [{"type": "movie", "id": "youtube-chino", "name": "YouTube 中文"}]})
         if re.fullmatch(r"/youtube/catalog/movie/youtube-chino(?:/[^/]*)?\.json", path):
             vids = sorted((e for e in yt_db().values() if not e.get("borrado")),
@@ -3150,7 +3246,7 @@ if __name__ == "__main__":
     servidor = abrir_servidor()
     if "--sin-tareas" not in sys.argv:  # equipo.cmd probar: solo contestar, sin bajar, transcribir ni tocar Anki
         mudar_videos()
-        threading.Thread(target=tools, daemon=True).start()  # precarga
+        threading.Thread(target=pinyin_al_dia, daemon=True).start()  # de paso, precarga tools()
         threading.Thread(target=anki_worker, daemon=True).start()
         _anki_wake.set()  # revisar si quedaron episodios pendientes
         threading.Thread(target=yt_worker, daemon=True).start()
