@@ -16,6 +16,9 @@ import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
+private const val YOUTUBE_FIELDS = "contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer" +
+    ".contents.videoRenderer(videoId,title.runs.text,ownerText.runs.text,lengthText.simpleText,viewCountText.simpleText)"
+
 private val COPY_RE = Regex("/api/web/video/[A-Za-z0-9_-]{3,40}/copia/[12]")
 
 /**
@@ -116,7 +119,7 @@ class PcSyncManager(private val store: LocalVideoStore) {
     private fun buildReq(path: String, base: String = baseUrl()): Request.Builder {
         require(base.isNotEmpty()) { "No hay una PC vinculada." }
         val clean = if (path.startsWith("/")) path else "/$path"
-        val rb = Request.Builder().url(base + clean)
+        val rb = Request.Builder().url(base + clean).header("User-Agent", "ZimuStream/${BuildConfig.VERSION_NAME}") // addon.log anota la version
         val tok = store.getPcToken()
         if (tok.isNotBlank()) {
             rb.header("X-Zimu-Token", tok)
@@ -309,6 +312,26 @@ class PcSyncManager(private val store: LocalVideoStore) {
     fun lookupText(text: String): JSONObject {
         val enc = URLEncoder.encode(text, "UTF-8")
         return executeJson("GET", "/api/web/lookup?text=$enc")
+    }
+
+    /** Lo que encuentra la PC en uno de los sitios del buscador. */
+    fun search(site: String, text: String, page: Int, lang: String): JSONObject {
+        val enc = URLEncoder.encode(text, "UTF-8")
+        return executeJson("GET", "/api/web/buscar?sitio=$site&q=$enc&pagina=$page&lang=$lang")
+    }
+
+    /** Sin la PC: le pregunta a YouTube desde el celular, sin cuenta. Pide solo lo que se muestra. */
+    fun searchYouTube(text: String, lang: String): JSONObject {
+        val client = JSONObject().put("clientName", "WEB").put("clientVersion", "2.20261215.01.00").put("hl", lang)
+        val body = JSONObject().put("context", JSONObject().put("client", client)).put("query", text).put("params", "EgIQAQ==") // solo videos
+        val request = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/search?prettyPrint=false&fields=$YOUTUBE_FIELDS")
+            .post(body.toString().toRequestBody(jsonMediaType))
+            .build()
+        httpClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) throw RuntimeException("YouTube: ${resp.code}")
+            return JSONObject(resp.body?.string() ?: "{}")
+        }
     }
 
     fun addVideoToPc(url: String, quality: String = "Full HD 1080p (MP4 - Recomendado)"): JSONObject {

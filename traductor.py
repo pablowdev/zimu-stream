@@ -19,6 +19,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -202,6 +203,7 @@ class Traductor:
         self._proc = self._trabajo = None
         self._url = self._clave = ""
         self._no_hasta = 0.0
+        self._turno = threading.Lock()
         self.bajada = {}  # {"hecho", "total"} mientras baja
 
     # ---------------------------------------------------------------- que modelo y si esta
@@ -264,8 +266,11 @@ class Traductor:
 
     def abrir(self):
         """Prende el motor con el modelo cargado (unos segundos). El motor reparte solo entre la placa y el procesador."""
-        if self.abierto():
-            return
+        with self._turno:  # si lo piden dos a la vez, el segundo espera que arranque: no se prenden dos
+            if not self.abierto():
+                self._prender()
+
+    def _prender(self):
         chico = self._modelo == "chico"
         for extra in ([], ["--device", "none"]) if chico else ([],):  # si la placa no deja, el chico anda igual en el procesador
             with socket.socket() as s:
@@ -372,6 +377,16 @@ class Traductor:
         with ThreadPoolExecutor(A_LA_VEZ) as p:
             list(p.map(tramo, [tandas[k:k + TRAMO] for k in range(0, len(tandas), TRAMO)]))
         return sum(i in listos for i in cuales)
+
+
+    def palabras(self, texto):
+        """Lo que alguien escribe en un buscador, en chino y como lo buscarian alla. "" si no salio algo que sirva."""
+        self.abrir()
+        r = self._pedir("把下面这个视频网站的搜索词翻译成简体中文，用中国人在B站搜索时会用的说法。原文是拉丁美洲西班牙语或英语。"
+                        "专有名词用中国通行的译名，没有通行译名的保留原文。只输出搜索词，不要解释。\n"
+                        "例：juegos para chicos → 儿童游戏；cómo hacer pan → 面包做法\n\n" + texto, 60)  # sin ejemplo, "chicos" eran varones
+        r = re.sub(r"<(pot|think)>.*?(</\1>|$)", "", r, flags=re.S).strip(" \n\t\"'“”。.「」《》")
+        return r if HAN.search(r) and "\n" not in r and len(r) <= 40 else ""
 
 
 CONFUNDE = {"蒋中正": "Chiang Kai-shek"}  # es su otro nombre: la IA escribia el de su hijo

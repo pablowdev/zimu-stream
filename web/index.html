@@ -7,7 +7,7 @@
   <title>Zimu Stream</title>
   <link rel="manifest" href="/youtube/app.webmanifest">
   <link rel="icon" href="/youtube/icono-192.png?v=2" type="image/png">
-  <link rel="stylesheet" href="/app/styles.css?v=26">
+  <link rel="stylesheet" href="/app/styles.css?v=29">
 </head>
 <body>
   <!-- ==================== PANTALLA DE ACCESO CON CLAVE ==================== -->
@@ -65,12 +65,12 @@
       <div class="hero-card">
         <div class="hero-head">
           <h1 data-i18n="heroTitle">¿Qué querés mirar?</h1>
-          <p class="muted" data-i18n="heroDesc">Pegá el link de un video y miralo con subtítulos.</p>
+          <p class="muted" data-i18n="heroDesc">Buscalo o pegá su link, y miralo con subtítulos.</p>
         </div>
 
         <form id="addForm" class="add-form">
           <div class="add-input-wrap">
-            <input id="urlInput" type="text" inputmode="url" data-i18n-placeholder="urlPlaceholder" placeholder="Pegá el link de un video..." autocomplete="off" spellcheck="false">
+            <input id="urlInput" type="text" enterkeyhint="search" data-i18n-placeholder="urlPlaceholder" placeholder="Buscá un video o pegá su link..." autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-subtle btn-sm" id="pasteBtn" data-i18n="paste">Pegar</button>
           </div>
           <div class="add-controls">
@@ -79,7 +79,7 @@
               <option value="HD 720p (MP4 - más liviano)" data-i18n="q720">720p (más liviano)</option>
               <option value="Máxima calidad disponible (hasta 4K)" data-i18n="qMax">Máxima (hasta 4K)</option>
             </select>
-            <button type="submit" class="btn btn-primary" id="addSubmitBtn" data-i18n="addVideo">+ Agregar video</button>
+            <button type="submit" class="btn btn-primary" id="addSubmitBtn">Buscar</button>
           </div>
         </form>
         <div class="add-more">
@@ -95,6 +95,9 @@
         <div id="offlineBanner" class="inline-notice" style="display:none;"></div>
         <div id="teleBanner" class="inline-notice" style="display:none;"></div>
       </div>
+
+      <!-- Lo que encuentra el buscador -->
+      <section id="foundBox" class="found" hidden></section>
 
       <!-- Descarga activa del descargador local -->
       <div id="dlActiveCard" class="card progress-card" style="display:none;">
@@ -569,11 +572,12 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/offline.js?v=26"></script>
-  <script src="/app/enlaces.js?v=26"></script>
-  <script src="/app/formatos.js?v=26"></script>
-  <script src="/app/vistos.js?v=26"></script>
-  <script src="/app/ajustes.js?v=26"></script>
-  <script src="/app/app.js?v=26"></script>
+  <script src="/app/offline.js?v=29"></script>
+  <script src="/app/enlaces.js?v=29"></script>
+  <script src="/app/buscador.js?v=29"></script>
+  <script src="/app/formatos.js?v=29"></script>
+  <script src="/app/vistos.js?v=29"></script>
+  <script src="/app/ajustes.js?v=29"></script>
+  <script src="/app/app.js?v=29"></script>
 </body>
 </html>

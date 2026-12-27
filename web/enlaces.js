@@ -123,11 +123,14 @@ window.ZimuEnlaces = (() => {
     return vistos.filter((v, i) => vistos.findIndex((o) => o.url === v.url) === i);
   }
 
+  /** Si hay algún link, aunque no sea de un sitio conocido: lo demás son palabras para buscar. */
+  const hayLink = (texto) => (String(texto).match(LINK) || []).length > 0 || buscar(texto).length > 0;
+
   // El título que viene en el mismo texto: 【título-哔哩哔哩】 https://b23.tv/…
   function titulo(texto) {
     const m = String(texto || "").match(/【([^】]{2,200})】/);
     return m ? m[1].replace(/[-_ ]*哔哩哔哩.*$/, "").trim() : "";
   }
 
-  return { buscar, reconocer, titulo, nombres: sitios.filter((s) => s.videos.length).map((s) => s.nombre) };
+  return { buscar, hayLink, reconocer, titulo, nombres: sitios.filter((s) => s.videos.length).map((s) => s.nombre) };
 })();

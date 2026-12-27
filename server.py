@@ -37,6 +37,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import requests
@@ -68,7 +69,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.0.2"
+VERSION = "3.1.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: la tele lo muestra dentro del grupo "Chino / 中文"
 
@@ -147,18 +148,37 @@ def log(*args):
         print(line.encode("ascii", "replace").decode(), flush=True)
 
 
+_archivos = threading.Lock()
+
+
+def _de_a_uno(hacer):
+    """Windows no deja cambiar un archivo mientras otro lo lee: aca adentro van por turno, y si lo tiene otro programa (un
+    antivirus) se insiste."""
+    for intento in range(20):
+        try:
+            with _archivos:
+                return hacer()
+        except PermissionError:
+            if intento == 19:
+                raise
+            time.sleep(0.05)
+
+
 def read_json(path):
-    try:
+    def leer():
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return f.read()
+    try:
+        return json.loads(_de_a_uno(leer))
     except (OSError, ValueError):
         return None
 
 
 def write_json(path, obj):
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
+    tmp = f"{path}.{threading.get_ident()}.tmp"  # cada hilo el suyo: dos a la vez no se pisan
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=1)
-    os.replace(path + ".tmp", path)
+    _de_a_uno(lambda: os.replace(tmp, path))
 
 
 _cfg = {"mtime": -1.0, "val": None}
@@ -1089,8 +1109,10 @@ ia = traductor.Traductor(os.path.join(RECURSOS, "models", "traductor"), log)
 _ia_lock = threading.Lock()
 _ia_wake = threading.Event()
 _ia_asked = {}  # peliculas y series abiertas: (kind, vid, i, idioma) -> (prioridad, cuando). Los videos propios se buscan solos
-_ia_now = {"estado": "", "titulo": "", "falta": 0, "ritmo": 0.0}
-_gpu_use = {"apuro": 0, "ia": False}
+_ia_now = {"estado": "", "titulo": "", "falta": 0, "ritmo": 0.0, "hasta": 0.0}  # hasta: queda prendida un rato despues de una busqueda
+_gpu_use = {"apuro": 0, "ia": 0}
+_ia_words = {}  # lo que se busco en los sitios chinos: {texto: Future con el chino}
+_ia_one = ThreadPoolExecutor(1)
 arreglos = arreglo.Arreglos(sys.modules[__name__])  # los subtitulos a tiempo de cualquier pelicula o serie
 
 
@@ -1216,7 +1238,7 @@ def ia_traducir(kind, vid, i, lang):
     with _ia_lock:
         if _gpu_use["apuro"]:
             return False
-        _gpu_use["ia"] = True
+        _gpu_use["ia"] += 1
     _ia_now.update(titulo=title or vid, falta=len(todo))
     try:
         if todo:
@@ -1227,7 +1249,8 @@ def ia_traducir(kind, vid, i, lang):
     except traductor.Pausa:
         pass
     finally:
-        _gpu_use["ia"] = False
+        with _ia_lock:
+            _gpu_use["ia"] -= 1
         _ia_now.update(titulo="", falta=0)
         if new or whole:  # si fallo, queda lo que alcanzo a hacer y se sigue otro dia
             with lock:
@@ -1291,9 +1314,55 @@ def ia_worker():
                 if fails[job] >= 3:
                     ia_skip(job)
                 pause = 20
-        ia.cerrar()
+        rest = _ia_now["hasta"] - time.time()
+        if rest > 0 or _gpu_use["ia"]:  # la esta usando el buscador
+            pause = min(pause, max(rest, 1))
+        else:
+            ia.cerrar()
         _ia_wake.wait(pause)
         _ia_wake.clear()
+
+
+def ia_un_rato(hacer, *que):
+    with _ia_lock:
+        if _gpu_use["apuro"]:
+            raise traductor.Pausa()
+        _gpu_use["ia"] += 1
+    try:
+        return hacer(*que)
+    finally:
+        with _ia_lock:
+            _gpu_use["ia"] -= 1
+        _ia_now["hasta"] = time.time() + 120  # por si enseguida busca otra cosa
+        _ia_wake.set()
+
+
+def ia_alistar():
+    """Alguien empezo a escribir en el buscador. En los sitios chinos se busca en chino, y prender el traductor lleva de 20 segundos a un minuto."""
+    if ia_activa() and ia.listo():
+        _ia_now["hasta"] = time.time() + 120
+        if not ia.abierto():
+            _ia_one.submit(ia_un_rato, ia.abrir)
+
+
+def en_chino(text):
+    """Lo que se busca en los sitios chinos, en chino.  "" si ya lo esta, o si la IA no esta a mano o tarda: ahi se busca como se escribio."""
+    key = text.lower()
+    if traductor.HAN.search(text) or not ia_activa() or not ia.listo():
+        return ""
+    with _ia_lock:  # varios sitios lo piden a la vez: se traduce una sola
+        if len(_ia_words) > 300:
+            _ia_words.clear()
+        f = _ia_words.get(key)
+        if f is None:
+            f = _ia_words[key] = _ia_one.submit(ia_un_rato, ia.palabras, text)
+    try:
+        return f.result(35)  # el celular espera 45, y falta que conteste el sitio
+    except Exception as e:
+        if f.done():
+            _ia_words.pop(key, None)  # la proxima se intenta de nuevo
+            log("IA: no pude pasar al chino lo que se busca:", repr(e))
+        return ""
 
 
 def ia_skip(job):
@@ -1877,16 +1946,21 @@ def guardar_tapa(vid, url):
         r.raise_for_status()
         ff = shutil.which("ffmpeg") or "ffmpeg"
         out = os.path.join(YT_THUMBS, f"{vid}.jpg")
-        subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-i", "-", "-frames:v", "1", "-vf", "scale=640:-2", out], input=r.content,
+        nueva = os.path.join(YT_THUMBS, f"{vid}.{threading.get_ident()}.tmp")  # la del buscador y la del video pueden llegar a la vez
+        subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-i", "-", "-frames:v", "1", "-vf", "scale=640:-2", "-f", "mjpeg", nueva], input=r.content,
                        capture_output=True, timeout=60, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if os.path.exists(nueva):
+            _de_a_uno(lambda: os.replace(nueva, out))
         return os.path.exists(out)
     except Exception as e:
         log("Enlaces: no pude guardar la foto de", vid, repr(e))
         return False
 
 
-def yt_add(vid, origen="web", url=None):
-    """Agrega un video a la lista. Los que borraste no vuelven por la playlist (si los pegas a mano, si)."""
+def yt_add(vid, origen="web", url=None, ficha=None):
+    """Agrega un video a la lista. Los que borraste no vuelven por la playlist (si los pegas a mano, si).
+    ficha: lo que ya se sabe de el (buscador.ficha), para no mostrar un codigo hasta que le toque el turno."""
+    ficha = ficha or {}
     with _yt_lock:
         db = yt_db()
         old = db.get(vid)
@@ -1897,10 +1971,12 @@ def yt_add(vid, origen="web", url=None):
             return True
         if old and (not old.get("borrado") or origen == "playlist"):
             return False
-        db[vid] = {"id": vid, "titulo": f"Video de {enlaces.nombre(url)}" if url else vid, "agregado": time.strftime("%Y-%m-%d %H:%M"),
-                   "origen": origen, "estado": "en cola", **({"url": url} if url else {})}
+        db[vid] = {"id": vid, "titulo": ficha.get("titulo") or (f"Video de {enlaces.nombre(url)}" if url else vid), "agregado": time.strftime("%Y-%m-%d %H:%M"),
+                   "origen": origen, "estado": "en cola", **({"url": url} if url else {}), **{k: ficha[k] for k in ("canal", "duracion") if ficha.get(k)}}
         write_json(YT_DB, db)
     log(f"{enlaces.nombre(url) if url else 'YouTube'}: agrego {url or vid} ({origen})")
+    if url and ficha.get("foto"):  # las de YouTube se ven sin guardarlas
+        threading.Thread(target=lambda: guardar_tapa(vid, ficha["foto"]) and yt_update(vid, miniatura_local=True), daemon=True).start()
     _yt_wake.set()
     return True
 
@@ -3045,10 +3121,7 @@ class H(BaseHTTPRequestHandler):
                 url = field("playlist").strip()
                 if url and not re.search(r"[?&]list=[A-Za-z0-9_-]+", url):
                     return self.redirect("/youtube/?ok=" + urllib.parse.quote("Ese enlace no parece una playlist de YouTube."))
-                conf_path = os.path.join(DATOS, "config.json")
-                conf = read_json(conf_path) or {}
-                conf["youtube_playlist"] = url
-                write_json(conf_path, conf)
+                web_app._write_config_file(DATOS, {**web_app._read_config_file(DATOS), "youtube_playlist": url})
                 _yt_wake.set()
                 return self.redirect("/youtube/?ok=" + urllib.parse.quote("Playlist guardada." if url else "Playlist quitada."))
             self.send(404, '{"error":"not found"}')
@@ -3183,7 +3256,9 @@ class H(BaseHTTPRequestHandler):
         if any(x in line for x in ("/youtube/video/", "/copia/", "/youtube/icono", "/youtube/miniatura", "GET /estado ", "GET /api/web/overview ", "GET /api/web/auth/status ", "GET /api/web/local/", "GET /api/web/teles ", "POST /api/web/vistos ")):
             return
         line = re.sub(r"(/t/|[?&]k=)[A-Za-z0-9_-]{12,64}", r"\1***", line)  # la clave no queda escrita en el registro
-        log(self.address_string(), line)
+        headers = getattr(self, "headers", None)  # todavia no estan si lo que llego no se entiende
+        app = headers and re.fullmatch(r"ZimuStream/([\d.]{3,12})", headers.get("User-Agent") or "")
+        log(self.address_string(), line, f"(celular {app[1]})" if app else "")
 
 
 class Servidor(ThreadingHTTPServer):

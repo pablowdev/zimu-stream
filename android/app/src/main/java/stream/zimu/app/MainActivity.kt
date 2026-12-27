@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.view.textclassifier.TextClassifier
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private var customFullscreenView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var pendingSharedText: String? = null
+    private var pendingSearch = false
     private var pageReady: Boolean = false
     private var lastCopiedAt = 0L
 
@@ -240,6 +242,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun captureSharedIntent(intent: Intent?) {
+        // El codigo QR de la tele (zimu.stream/agregar). Desde las apps recientes Android repite el pedido con el que se abrio: ahi no
+        if (intent?.action == Intent.ACTION_VIEW && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            pendingSearch = true
+        }
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!shared.isNullOrBlank()) {
@@ -249,8 +255,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun flushSharedIntent() {
-        val text = pendingSharedText ?: return
         if (!pageReady) return
+        if (pendingSearch) {
+            pendingSearch = false
+            bridge.sendEvent("open_search", JSONObject())
+            webView.requestFocus()
+            webView.postDelayed({ // recien cuando la pantalla ya puso el cursor
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(webView, InputMethodManager.SHOW_IMPLICIT)
+            }, 400)
+        }
+        val text = pendingSharedText ?: return
         pendingSharedText = null
         bridge.sendEvent("shared_link", JSONObject().put("text", text))
     }

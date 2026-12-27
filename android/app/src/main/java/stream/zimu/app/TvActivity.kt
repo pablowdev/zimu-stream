@@ -184,8 +184,8 @@ class TvActivity : AppCompatActivity() {
     /** Un cuadro de Android para escribir: con el control remoto es lo unico que abre bien el teclado de la tele. */
     private fun askText(title: String) {
         val box = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_DONE
+            inputType = InputType.TYPE_CLASS_TEXT // palabras para buscar, o un link
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
             setSingleLine()
         }
         fun done() = tell("texto", JSONObject().put("texto", box.text.toString().trim()))

@@ -10,14 +10,17 @@
       pillYtReady: "● YouTube listo",
       pillPhoneOnly: "● Celular",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Pegá el link de un video y miralo con subtítulos.",
-      urlPlaceholder: "Pegá el link de un video...",
+      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos.",
+      urlPlaceholder: "Buscá un video o pegá su link...",
       copiedOne: (s) => `Copiaste un link de ${s}`,
       copiedMany: (n) => `Copiaste ${n} links`,
       copiedAdd: "Agregar",
       copiedClose: "No agregar",
       paste: "Pegar",
       addVideo: "+ Agregar video",
+      search: "Buscar",
+      searchNoPc: "Con tu PC vinculada busca también en Bilibili y otros sitios.",
+      searchForTv: "Vinculá este celular con tu PC: así lo que agregues acá aparece en la tele.",
       ytLoginPrompt: "YouTube pide una cuenta para este video. Si tenés Zimu Stream en tu PC no hace falta: vinculala y lo prepara ella.",
       linkPcBtn: "📷 Vincular mi PC",
       ytConnectBtn: "🔑 Conectar cuenta de YouTube",
@@ -33,7 +36,7 @@
       filterOffline: "📱 Sin conexión",
       filterPc: "🖥️ PC",
       searchPlaceholder: "Buscar por título o canal...",
-      emptyNoVideos: "Todavía no hay videos. Pegá arriba el link de uno, o compartilo desde la app donde lo estés viendo.",
+      emptyNoVideos: "Todavía no hay videos. Buscá uno arriba, pegá su link o compartilo desde la app donde lo estés viendo.",
       emptyNoMatch: "No encontré videos con ese filtro.",
       badgeOffline: "📱 Sin conexión",
       badgePc: "🖥️ PC",
@@ -111,6 +114,7 @@
       updAsk: "Zimu Stream puede actualizarse sola. Android te va a pedir que lo permitas, una única vez.",
       updAllow: "Permitir",
       updReady: (v) => `Ya está la versión nueva (${v}).`,
+      updReadyAuto: (v) => `Ya está la versión nueva (${v}). Actualizala ahora, o se instala sola cuando cierres la app.`,
       updMetered: (v, mb) => `Hay una versión nueva (${v}). Pesa ${mb} MB: se baja sola cuando tengas Wi-Fi.`,
       updBtn: "Actualizar ahora",
       updDownloading: (p) => `Bajando la versión nueva... ${p}%`,
@@ -122,7 +126,8 @@
       updLater: "Ahora no",
       updVersion: (v) => `Versión ${v}`,
       updVersionAuto: (v) => `Versión ${v} · se actualiza sola`,
-      updVersionNext: (v, n) => `Versión ${v} · la ${n} se instala sola cuando no estés usando la app`,
+      updVersionNext: (v, n) => `Versión ${v} · ya está la ${n}`,
+      updVersionLast: (v) => `Versión ${v} · es la última`,
       settingsTitle: "⚙️ Configuración",
       ytSecTitle: "Cuenta de YouTube",
       ytSecDesc: "Solo hace falta si usás el celular sin una PC y YouTube te la pide. Queda guardada solo en tu teléfono.",
@@ -186,14 +191,17 @@
       pillYtReady: "● YouTube ready",
       pillPhoneOnly: "● Phone",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Paste a video link and watch it with subtitles.",
-      urlPlaceholder: "Paste a video link...",
+      heroDesc: "Search for it or paste its link, and watch it with subtitles.",
+      urlPlaceholder: "Search for a video or paste its link...",
       copiedOne: (s) => `You copied a link from ${s}`,
       copiedMany: (n) => `You copied ${n} links`,
       copiedAdd: "Add",
       copiedClose: "Don't add",
       paste: "Paste",
       addVideo: "+ Add video",
+      search: "Search",
+      searchNoPc: "Link your PC to search Bilibili and other sites too.",
+      searchForTv: "Link this phone to your PC so that what you add here shows up on the TV.",
       ytLoginPrompt: "YouTube asks for an account for this video. If you have Zimu Stream on your PC you don't need one: link it and the PC prepares the video.",
       linkPcBtn: "📷 Link my PC",
       ytConnectBtn: "🔑 Connect YouTube account",
@@ -209,7 +217,7 @@
       filterOffline: "📱 Offline",
       filterPc: "🖥️ PC",
       searchPlaceholder: "Search by title or channel...",
-      emptyNoVideos: "No videos yet. Paste a video link above, or share it from the app you are watching it in.",
+      emptyNoVideos: "No videos yet. Search for one above, paste its link, or share it from the app you are watching it in.",
       emptyNoMatch: "No videos match this filter.",
       badgeOffline: "📱 Offline",
       badgePc: "🖥️ PC",
@@ -287,6 +295,7 @@
       updAsk: "Zimu Stream can update itself. Android will ask you to allow it, just once.",
       updAllow: "Allow",
       updReady: (v) => `A new version is ready (${v}).`,
+      updReadyAuto: (v) => `A new version is ready (${v}). Update now, or it installs by itself when you close the app.`,
       updMetered: (v, mb) => `There is a new version (${v}). It is ${mb} MB: it downloads by itself once you are on Wi-Fi.`,
       updBtn: "Update now",
       updDownloading: (p) => `Downloading the new version... ${p}%`,
@@ -298,7 +307,8 @@
       updLater: "Not now",
       updVersion: (v) => `Version ${v}`,
       updVersionAuto: (v) => `Version ${v} · updates by itself`,
-      updVersionNext: (v, n) => `Version ${v} · ${n} installs by itself when you are not using the app`,
+      updVersionNext: (v, n) => `Version ${v} · ${n} is out`,
+      updVersionLast: (v) => `Version ${v} · up to date`,
       settingsTitle: "⚙️ Settings",
       ytSecTitle: "YouTube account",
       ytSecDesc: "Only needed if you use the phone without a PC and YouTube asks for it. Stored strictly on this phone.",
@@ -533,6 +543,8 @@
     renderStatusPills();
     renderUpdate();
     renderLibrary();
+    nameSubmit();
+    finder.repintar();
     if (state.activeVideoId && state.playback) {
       renderCurrentCueBox();
       renderTranscript();
@@ -552,6 +564,7 @@
     const u = native && native.getUpdateState ? JSON.parse(native.getUpdateState()) : { version: state.env.version || "" };
     moving = u.move === "copying";
     const go = u.move === "go"; // la app con el identificador de antes: lo que hay para instalar es la de ahora
+    const isNew = !go && Boolean(u.latest) && ["available", "downloading", "ready"].includes(u.stage);
     let msg = "";
     let btn = "";
     let act = "updateApp";
@@ -562,20 +575,25 @@
     else if (u.stage === "downloading" && u.asked) msg = t("updDownloading", u.pct);
     else if (u.stage === "cut") [msg, btn] = [t("updCut"), t("updRetry")];
     else if (u.stage === "failed") [msg, btn, act] = [t("updFailed"), t("updPage"), ""];
-    else if (u.stage === "ready" && !u.auto) [msg, btn] = go ? [t("moveReady"), t("moveBtn")] : [t("updReady", u.latest), t("updBtn")];
+    else if (go && u.stage === "ready") [msg, btn] = [t("moveReady"), t("moveBtn")];
+    else if (isNew && u.stage !== "available") [msg, btn] = [t(u.auto ? "updReadyAuto" : "updReady", u.latest), t("updBtn")]; // aunque todavía se esté bajando: si lo toca, sigue y la instala
     else if (u.stage === "available") [msg, btn] = go ? [`${t("moveReady")} ${t("moveMetered", u.mb)}`, t("moveBtn")] : [t("updMetered", u.latest, u.mb), t("updBtn")];
     else if (u.can_ask) [msg, btn] = [t("updAsk"), t("updAllow")];
 
     const key = u.move && !go ? u.move : u.latest || "permiso"; // "Ahora no" vale hasta la proxima version
     const hidden = Boolean(btn) && localStorage.getItem("zimu_update_later") === key;
     $("updateBanner").style.display = msg && !hidden ? "flex" : "none";
-    $("updateMsg").textContent = msg;
     $("updateActions").style.display = btn ? "flex" : "none";
-    $("updateBtn").textContent = btn;
-    $("updateBtn").dataset.act = act;
     $("updateLaterBtn").dataset.key = key;
-    $("appVersionLine").textContent = u.auto && u.stage === "ready" ? t("updVersionNext", u.version, u.latest)
-      : t(u.auto ? "updVersionAuto" : "updVersion", u.version);
+    $("settingsUpdate").style.display = msg ? "flex" : "none"; // en la configuración está siempre, aunque haya tocado "Ahora no"
+    $("settingsUpdateBtn").style.display = btn ? "" : "none";
+    for (const box of ["update", "settingsUpdate"]) {
+      $(`${box}Msg`).textContent = msg;
+      $(`${box}Btn`).textContent = btn;
+      $(`${box}Btn`).dataset.act = act;
+    }
+    $("appVersionLine").textContent = isNew ? t("updVersionNext", u.version, u.latest)
+      : t(u.checked && u.stage === "none" && !go ? "updVersionLast" : u.auto ? "updVersionAuto" : "updVersion", u.version);
   }
 
   function setUiLanguage(lang) {
@@ -997,8 +1015,10 @@
     showHint("");
     if (!linkedPc()) return showHint(t("needsPc", links[0].nombre));
     const urls = links.map((l) => l.url);
+    if (urls.some((u) => $("urlInput").value.includes(u))) finder.cerrar();
     keepNotes([...notes().filter((n) => !urls.includes(n.url)), ...urls.map((url) => ({ url }))]);
-    $("urlInput").value = "";
+    if (!finder.abierto()) $("urlInput").value = "";
+    nameSubmit();
     state.pendingRetryUrl = "";
     setExtractProgress(t("stepToPc"), 90);
     const refused = await sendNotes();
@@ -1006,6 +1026,82 @@
     const waits = waitingNotes().some((n) => urls.includes(n.url));
     showHint(refused || (waits ? "" : t(done)));
     if (!waits) refreshAll(true);
+  }
+
+  // ---- El buscador (buscador.js). Busca la PC; si no contesta, o no hay ninguna vinculada, el celular le pregunta solo a YouTube
+  const finder = window.ZimuBuscador.crear({
+    lugar: $("foundBox"),
+    idioma: () => state.uiLang,
+    sitios: () => (linkedPc() ? window.ZimuBuscador.SITIOS : ["youtube"]),
+    aviso: () => (linkedPc() ? "" : t("searchNoPc")),
+    async pedir(sitio, q, pagina) {
+      if (linkedPc()) {
+        try {
+          return await nativeCall("searchOnPc", sitio, q, pagina, state.uiLang);
+        } catch (err) {
+          if (sitio !== "youtube" || pagina > 1) throw err;
+        }
+      }
+      return foundOnYouTube(await nativeCall("searchYouTube", q, state.uiLang));
+    },
+    async agregar(v) {
+      if (!linkedPc()) { // lo prepara el celular, y lo abre
+        finder.cerrar();
+        addVideoFrom(v.url);
+        return true;
+      }
+      await addOnPc([v]);
+      const noted = notes().find((n) => n.url === v.url);
+      if (!noted) showToast($("addHint").textContent); // la PC no lo quiso, y dijo por qué
+      else if (!noted.sent) showToast($("waitText").textContent);
+      return Boolean(noted);
+    },
+    ver(v) {
+      if (canOpen(getUnifiedVideos().find((o) => o.id === v.id))) openVideo(v.id, "transcript", true);
+      else finder.cerrar(); // todavía se está preparando: ahí se ve cómo va
+    },
+    abrir: (url) => window.ZimuAndroid.openExternalUrl(url),
+    alCambiar(texto) {
+      $("libraryView").classList.toggle("buscando", Boolean(texto));
+      $("urlInput").value = texto;
+      nameSubmit();
+    },
+  });
+
+  const canOpen = (v) => Boolean(v && (v.has_subs || v.has_mp4 || (v.on_pc && v.pc_ready)));
+
+  /** Lo que contesta YouTube, como lo manda la PC (buscador.py). */
+  function foundOnYouTube(d) {
+    const says = (x) => (x ? x.simpleText || (x.runs || []).map((r) => r.text).join("") : "");
+    const there = new Set(getUnifiedVideos().map((v) => v.id));
+    const parts = d.contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents;
+    const found = parts.flatMap((p) => (p.itemSectionRenderer || {}).contents || []).map((x) => x.videoRenderer);
+    return {
+      mas: false,
+      videos: found.filter((v) => v && v.videoId && v.lengthText).map((v) => ({ // los que están en vivo no dicen cuánto duran
+        url: `https://www.youtube.com/watch?v=${v.videoId}`,
+        id: v.videoId,
+        esta: there.has(v.videoId),
+        titulo: says(v.title),
+        canal: says(v.ownerText),
+        duracion: says(v.lengthText).split(":").reduce((n, x) => n * 60 + Number(x), 0),
+        foto: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+        vistas: Number(says(v.viewCountText).replace(/\D/g, "")),
+      })),
+    };
+  }
+
+  // El mismo lugar sirve para las dos cosas: el botón dice qué va a hacer con lo que está escrito
+  function nameSubmit() {
+    $("addSubmitBtn").textContent = t(window.ZimuEnlaces.hayLink($("urlInput").value) ? "addVideo" : "search");
+  }
+
+  function searchOrAdd(text) {
+    if (window.ZimuEnlaces.hayLink(text)) return addVideoFrom(text);
+    showHint("");
+    if (!text.trim()) return $("urlInput").focus();
+    $("urlInput").blur(); // guarda el teclado
+    finder.buscar(text);
   }
 
   // ---- Lo que se copio en otra app: se ofrece una sola vez, y nunca se agrega solo
@@ -1039,10 +1135,9 @@
     $("addHint").style.display = "none";
 
     // Si ya esta listo localmente o en la PC, abrir directo
-    const unified = getUnifiedVideos();
-    const existing = unified.find((v) => v.id === vid && (v.has_subs || v.has_mp4 || (v.on_pc && v.pc_ready)));
-    if (existing) {
+    if (canOpen(getUnifiedVideos().find((v) => v.id === vid))) {
       $("urlInput").value = "";
+      nameSubmit();
       openVideo(vid, "transcript");
       return;
     }
@@ -1129,6 +1224,7 @@
 
       await nativeCall("saveLocalVideo", JSON.stringify(metaObj), JSON.stringify(cuesPayload));
       $("urlInput").value = "";
+      nameSubmit();
       state.pendingRetryUrl = "";
 
       // Refrescar lista y sincronizar con PC en segundo plano si corresponde
@@ -2039,6 +2135,7 @@
     $("pcAutoSyncCheck").checked = !(state.env.pc && state.env.pc.auto_sync_pc === false);
     $("pcModalStatus").style.display = "none";
     renderStatusPills();
+    if (window.ZimuAndroid && window.ZimuAndroid.lookForUpdate) window.ZimuAndroid.lookForUpdate();
     $("settingsModal").style.display = "flex";
   }
 
@@ -2077,7 +2174,14 @@
   window.__zimuEvent = (name, payload) => {
     if (name === "shared_link" && payload && payload.text) {
       if (state.activeVideoId) closeVideo();
-      addVideoFrom(payload.text);
+      searchOrAdd(payload.text);
+    } else if (name === "open_search") { // el código QR de la tele
+      $("settingsModal").style.display = "none";
+      if (state.activeVideoId) closeVideo();
+      finder.cerrar();
+      showHint(linkedPc() ? "" : t("searchForTv"));
+      window.scrollTo(0, 0);
+      $("urlInput").focus();
     } else if (name === "copied_text" && payload && payload.text) {
       offerCopied(payload.text);
     } else if (name === "yt_login_result") {
@@ -2129,7 +2233,7 @@
       closeVideo();
       return true;
     }
-    return false;
+    return finder.cerrar();
   };
 
   function bindEvents() {
@@ -2152,6 +2256,7 @@
         const text = (await navigator.clipboard.readText()).trim();
         const links = window.ZimuEnlaces.buscar(text).filter((l) => !l.no);
         $("urlInput").value = links.length ? links.map((l) => l.url).join(" ") : text;
+        nameSubmit();
         showHint("");
       } catch {
         $("urlInput").focus();
@@ -2161,13 +2266,14 @@
 
     $("addForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      addVideoFrom($("urlInput").value);
+      searchOrAdd($("urlInput").value);
     });
+    $("urlInput").addEventListener("input", () => { nameSubmit(); finder.escribiendo($("urlInput").value); });
     $("copiedAddBtn").addEventListener("click", () => addVideoFrom(copied.map((l) => l.url).join(" ")));
     $("copiedCloseBtn").addEventListener("click", () => closeCopied());
 
-    $("updateBtn").addEventListener("click", () => {
-      const act = $("updateBtn").dataset.act;
+    for (const btn of [$("updateBtn"), $("settingsUpdateBtn")]) btn.addEventListener("click", () => {
+      const act = btn.dataset.act;
       keepSettings(); // si es para pasarse a la app nueva, se lleva también lo último que cambió
       if (act) window.ZimuAndroid[act]();
       else window.ZimuAndroid.openExternalUrl(DOWNLOAD_PAGE);

@@ -35,6 +35,10 @@
   border-color: rgba(88, 166, 255, 0.35);
 }
 
+#settingsUpdate {
+  margin: 10px 0 0;
+}
+
 .login-prompt-box p {
   margin: 0;
   color: #f3f6fc;

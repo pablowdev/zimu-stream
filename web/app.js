@@ -9,9 +9,9 @@
       dlAddonOnlyShort: "● Básico",
       dlAddonOnlyTitle: "Las descargas en alta calidad están apagadas. Se prenden en Configuración > Videos, en Zimu Stream de tu PC.",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Pegá el link de un video y miralo con subtítulos.",
+      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos.",
       addLocal: "📁 Agregar un video de esta PC",
-      urlPlaceholder: "Pegá el link de un video...",
+      urlPlaceholder: "Buscá un video o pegá su link...",
       sitesSummary: (a, n) => `Sirven ${a} y ${n} sitios más`,
       copiedOne: (s) => `Copiaste un link de ${s}`,
       copiedMany: (n) => `Copiaste ${n} links`,
@@ -23,6 +23,7 @@
       q720: "720p (más liviano)",
       qMax: "Máxima (hasta 4K)",
       addVideo: "+ Agregar video",
+      search: "Buscar",
       filterOffline: "📱 Sin conexión",
       offlinePill: "📱 Sin conexión",
       offlineBannerText: "Modo sin conexión: podés ver los videos que guardaste en este dispositivo.",
@@ -49,7 +50,7 @@
       filterReady: "Listos",
       filterWorking: "En proceso",
       searchPlaceholder: "Buscar por título o canal...",
-      emptyNoVideos: "Todavía no hay videos. Pegá el link de uno arriba para empezar.",
+      emptyNoVideos: "Todavía no hay videos. Buscá uno arriba, o pegá su link, para empezar.",
       emptyNoMatch: "No encontré videos con ese filtro.",
       statusReady: "✓ Listo",
       statusError: "Error",
@@ -146,7 +147,7 @@
       upToHsk6: "Hasta HSK 6 (todas)",
       dlApkgBtn: "⬇ Descargar mazo Anki (.apkg)",
       pasteManualToast: "Mantené presionado y tocá Pegar",
-      pasteFirstToast: "Pegá primero el link de un video",
+      pasteFirstToast: "Escribí qué querés mirar, o pegá un link",
       dlStartedToast: "¡Descarga iniciada en tu PC!",
       improveBtn: "⬆ Bajar en HD",
       improveTip: "Este video está en {q}p y se ve borroso. Lo baja de nuevo en hasta 1080p y conserva los subtítulos.",
@@ -171,9 +172,9 @@
       dlAddonOnlyShort: "● Basic",
       dlAddonOnlyTitle: "High quality downloads are off. Turn them on in Settings > Videos, in Zimu Stream on your PC.",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Paste a video link and watch it with subtitles.",
+      heroDesc: "Search for it or paste its link, and watch it with subtitles.",
       addLocal: "📁 Add a video from this PC",
-      urlPlaceholder: "Paste a video link...",
+      urlPlaceholder: "Search for a video or paste its link...",
       sitesSummary: (a, n) => `Works with ${a} and ${n} more sites`,
       copiedOne: (s) => `You copied a link from ${s}`,
       copiedMany: (n) => `You copied ${n} links`,
@@ -185,6 +186,7 @@
       q720: "720p (lighter)",
       qMax: "Best available (up to 4K)",
       addVideo: "+ Add video",
+      search: "Search",
       filterOffline: "📱 Offline",
       offlinePill: "📱 Offline mode",
       offlineBannerText: "Offline mode: watch the videos you saved on this device.",
@@ -211,7 +213,7 @@
       filterReady: "Ready",
       filterWorking: "Processing",
       searchPlaceholder: "Search by title or channel...",
-      emptyNoVideos: "No videos yet. Paste a link above to get started.",
+      emptyNoVideos: "No videos yet. Search for one above, or paste its link, to get started.",
       emptyNoMatch: "No videos match this filter.",
       statusReady: "✓ Ready",
       statusError: "Error",
@@ -309,7 +311,7 @@
       dlApkgBtn: "⬇ Download Anki deck (.apkg)",
       pastedToast: "Link pasted",
       pasteManualToast: "Long-press the box and tap Paste",
-      pasteFirstToast: "Paste a YouTube or Bilibili link first",
+      pasteFirstToast: "Type what you want to watch, or paste a link",
       dlStartedToast: "Download started on your PC!",
       improveBtn: "⬆ Get it in HD",
       improveTip: "This video is {q}p and looks blurry. Downloads it again in up to 1080p and keeps the subtitles.",
@@ -508,6 +510,8 @@
       $("stageZh").textContent = t("playPrompt");
     }
     updateDownloadLinks();
+    nameSubmit();
+    finder.repintar();
   }
 
   function setUiLanguage(lang) {
@@ -570,7 +574,41 @@
     const links = window.ZimuEnlaces.buscar($("urlInput").value).filter((l) => !l.no);
     if (links.length) $("urlInput").value = links.map((l) => l.url).join(" ");
     $("addHint").style.display = "none";
+    nameSubmit();
   }
+
+  // El mismo lugar sirve para las dos cosas: el botón dice qué va a hacer con lo que está escrito
+  function nameSubmit() {
+    $("addSubmitBtn").textContent = t(window.ZimuEnlaces.hayLink($("urlInput").value) ? "addVideo" : "search");
+  }
+
+  const finder = window.ZimuBuscador.crear({
+    lugar: $("foundBox"),
+    idioma: () => state.uiLang,
+    pedir: (sitio, q, pagina) => apiGet(`/api/web/buscar?${new URLSearchParams({ sitio, q, pagina, lang: state.uiLang })}`),
+    async agregar(v) {
+      try {
+        const res = await apiPost("/api/web/add", { url: v.url, quality: $("qualitySelect").value, idioma: state.uiLang });
+        if (res.tip) showHint(res.tip);
+        loadOverview();
+        return true;
+      } catch (err) {
+        showToast(err.message);
+        return false;
+      }
+    },
+    ver(v) {
+      const mine = ((state.overview || {}).videos || []).find((o) => o.id === v.id);
+      if (mine && (mine.has_video || mine.has_subs)) openVideo(v.id, "transcript", true);
+      else finder.cerrar(); // todavía se está preparando: ahí se ve cómo va
+    },
+    abrir: (url) => window.open(url, "_blank", "noopener"),
+    alCambiar(texto) {
+      $("libraryView").classList.toggle("buscando", Boolean(texto));
+      $("urlInput").value = texto;
+      nameSubmit();
+    },
+  });
 
   function showHint(text) {
     $("addHint").textContent = text;
@@ -584,6 +622,8 @@
     try {
       const res = await apiPost("/api/web/add", { url: text, quality: $("qualitySelect").value, idioma: state.uiLang });
       $("urlInput").value = "";
+      nameSubmit();
+      finder.cerrar();
       closeCopied(window.ZimuEnlaces.buscar(text));
       if (!(res.added || []).length) showHint(t("alreadyThere"));
       else {
@@ -756,7 +796,7 @@
       queueCard.style.display = "block";
       $("dlQueueList").innerHTML = dl.queue.map((q) => `
         <div class="queue-row">
-          <div class="grow" style="min-width:0; word-break:break-all;">${escapeHtml(q.url)}</div>
+          <div class="grow" style="min-width:0; word-break:break-word;">${escapeHtml(q.title || q.url)}</div>
           <button type="button" class="btn btn-ghost btn-xs" data-remove-queue="${escapeHtml(q.id)}">${escapeHtml(t("remove"))}</button>
         </div>
       `).join("");
@@ -1758,11 +1798,17 @@
       }
     });
     $("urlInput").addEventListener("paste", () => setTimeout(cleanUrlInput, 0));
+    $("urlInput").addEventListener("input", () => { nameSubmit(); finder.escribiendo($("urlInput").value); });
 
     $("addForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const text = $("urlInput").value.trim();
-      if (text) return addVideos(text);
+      if (text && window.ZimuEnlaces.hayLink(text)) return addVideos(text);
+      if (text) {
+        showHint("");
+        $("urlInput").blur(); // en el celular, guarda el teclado
+        return finder.buscar(text);
+      }
       showToast(t("pasteFirstToast"));
       $("urlInput").focus();
     });
@@ -2127,6 +2173,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && $("askModal").style.display !== "none") return closeModal($("askModal"));
       if (e.key === "Escape" && ajustes.abierta()) return ajustes.cerrar();
+      if (e.key === "Escape" && !state.activeVideoId) return finder.cerrar();
       if (!state.activeVideoId || ajustes.abierta()) return;
       const tag = (e.target && e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;

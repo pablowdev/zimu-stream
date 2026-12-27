@@ -11,14 +11,17 @@
 
   const TEXTOS = {
     es: {
-      agregar: "+ Agregar un video", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
-      vacioTitulo: "Todavía no tenés videos", vacioTexto: "Agregá uno acá, en la PC o desde el celular: de YouTube, Bilibili, TikTok y más sitios.",
+      buscar: "Buscar un video", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
+      vacioTitulo: "Todavía no tenés videos", vacioTexto: "Buscá uno acá, en la PC o desde el celular: en YouTube, Bilibili y más sitios.",
       bajaAhora: "Bajando en tu PC", preparando: "Preparando", error: "No se pudo", noEsta: "Este video todavía se está preparando en tu PC.",
       sinSubs: "Los subtítulos se están preparando. Aparecen solos.", cargando: "Cargando…", esperando: "Esperando a tu PC…",
       noAnda: "La tele no pudo reproducir este video.", nadieHabla: "En este video nadie habla: no lleva subtítulos.",
       copia: "Tu PC lo está adaptando para esta tele: {x} %", sinLugar: "No queda lugar en el disco de tu PC para preparar este video.", traduciendo: "Traduciendo al inglés…", sinRed: "Tu PC no contesta. Fijate que esté prendida.",
-      agregarTitulo: "Agregar un video", agregarTexto: "Lo más fácil es desde el celular: abrí el video, tocá Compartir y elegí Zimu Stream. Aparece acá solo.",
-      escribir: "Escribir el enlace", listo: "Listo", enlace: "Link del video", agregado: "Listo. Tu PC lo está preparando y va a aparecer acá.",
+      buscarTexto: "Escribí qué querés mirar y lo busco en YouTube, Bilibili y otros sitios.", escribir: "Escribir", volver: "Volver", queBuscar: "¿Qué querés mirar?",
+      celular: "O desde el celular", conQr: "Apuntale con la cámara. Lo que busques o pegues ahí aparece acá.", sinQr: "También desde el celular: abrí un video, tocá Compartir y elegí Zimu Stream. Aparece acá solo.",
+      resultados: "Resultados de «{x}»", buscandoEn: "Buscando en {x}…", buscado: "buscado como {x}", enChino: "Buscar {x} en todos", otra: "Buscar otra cosa", otraVez: "Probar de nuevo",
+      nada: "No encontré videos con esas palabras. Probá con otras.", fallo: "No pude buscar en {x}.", falloTodo: "No pude buscar. Fijate que tu PC tenga internet.",
+      agregar: "Agregar", yaEsta: "En tus videos", ver: "Ver", vistas: "{x} vistas", mil: " mil", millon: " M", agregado: "Listo. Tu PC lo está preparando y va a aparecer en tus videos.",
       permiso: "La primera vez, la tele te pide permiso. En la lista que se abre, buscá Zimu Stream, activala y volvé con el botón Atrás.", permisoSi: "Abrir la lista", permisoNo: "Ahora no",
       opciones: "Opciones", subtitulos: "Subtítulos", traduccion: "Traducción", tamano: "Tamaño", velocidad: "Velocidad", principio: "Ver desde el principio",
       sigue: "Seguís desde {x}. Para verlo desde el principio, apretá ↓",
@@ -31,14 +34,17 @@
       ayudaPausaOtro: "<b>←</b><b>→</b>frase por frase<b>OK</b>seguir<b>↓</b>opciones",
     },
     en: {
-      agregar: "+ Add a video", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
-      vacioTitulo: "You don't have any videos yet", vacioTexto: "Add one here, on your PC or from your phone: YouTube, Bilibili, TikTok and more sites.",
+      buscar: "Search for a video", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
+      vacioTitulo: "You don't have any videos yet", vacioTexto: "Search for one here, on your PC or from your phone: YouTube, Bilibili and more sites.",
       bajaAhora: "Downloading on your PC", preparando: "Getting ready", error: "It didn't work", noEsta: "Your PC is still getting this video ready.",
       sinSubs: "Subtitles are being prepared. They will show up on their own.", cargando: "Loading…", esperando: "Waiting for your PC…",
       noAnda: "The TV could not play this video.", nadieHabla: "Nobody speaks in this video, so it has no subtitles.",
       copia: "Your PC is adapting it for this TV: {x}%", sinLugar: "There isn't enough disk space on your PC to prepare this video.", traduciendo: "Translating to English…", sinRed: "Your PC is not answering. Make sure it is on.",
-      agregarTitulo: "Add a video", agregarTexto: "The easiest way is from your phone: open the video, tap Share and pick Zimu Stream. It shows up here on its own.",
-      escribir: "Type the link", listo: "Done", enlace: "Video link", agregado: "Done. Your PC is getting it ready and it will show up here.",
+      buscarTexto: "Type what you want to watch and I'll search YouTube, Bilibili and other sites.", escribir: "Type", volver: "Back", queBuscar: "What do you want to watch?",
+      celular: "Or from your phone", conQr: "Point your camera at it. Whatever you search for or paste there shows up here.", sinQr: "Also from your phone: open a video, tap Share and pick Zimu Stream. It shows up here on its own.",
+      resultados: "Results for “{x}”", buscandoEn: "Searching {x}…", buscado: "searched as {x}", enChino: "Search {x} everywhere", otra: "New search", otraVez: "Try again",
+      nada: "I couldn't find videos with those words. Try different ones.", fallo: "I couldn't search {x}.", falloTodo: "I couldn't search. Make sure your PC is online.",
+      agregar: "Add", yaEsta: "In your videos", ver: "Watch", vistas: "{x} views", mil: "K", millon: "M", agregado: "Done. Your PC is getting it ready and it will show up in your videos.",
       permiso: "The first time, your TV asks for permission. In the list that opens, find Zimu Stream, turn it on and press the Back button.", permisoSi: "Open the list", permisoNo: "Not now",
       opciones: "Options", subtitulos: "Subtitles", traduccion: "Translation", tamano: "Size", velocidad: "Speed", principio: "Watch from the beginning",
       sigue: "Resuming at {x}. To watch from the beginning, press ↓",
@@ -119,9 +125,9 @@
     pintado = huella;
 
     const arriba = [];
-    if (act.latest && ["available", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => (act.allowed ? app.actualizar() : cuadroPermiso())));
-    else if (act.latest && (act.stage === "downloading" || act.stage === "installing") && act.asked) arriba.push(boton(T.bajando.replace("{x}", act.pct || 0), "actualizar", () => {}));
-    arriba.push(boton(T.agregar, "agregar", cuadroAgregar));
+    if (act.latest && (act.stage === "downloading" || act.stage === "installing") && act.asked) arriba.push(boton(T.bajando.replace("{x}", act.pct || 0), "actualizar", () => {}));
+    else if (act.latest && ["available", "downloading", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => (act.allowed ? app.actualizar() : cuadroPermiso())));
+    arriba.push(boton(T.buscar, "buscar", cuadroBuscar));
     llenar($("botones"), ...arriba.map((b) => b.el));
 
     const lugar = $("filas");
@@ -161,6 +167,7 @@
     const cosa = filas[fila][col];
     cosa.el.classList.add("foco");
     foco = { fila, col, id: cosa.id };
+    if (busca && fila) correr(cosa, col);
     const lugar = $("filas"), alto = lugar.parentNode.clientHeight;
     const y = fila < 2 ? 0 : cosa.el.parentNode.offsetTop - alto * 0.18;
     lugar.style.transform = `translateY(${-Math.round(entre(y, 0, Math.max(0, lugar.offsetHeight - alto)))}px)`;
@@ -168,15 +175,116 @@
 
   function teclaBiblioteca(t) {
     if (!filas.length) return;
+    if (busca) busca.movio = true;
     if (t === "izquierda" || t === "derecha") enfocar(foco.fila, foco.col + (t === "derecha" ? 1 : -1));
     else if (t === "arriba" || t === "abajo") {
       const otra = foco.fila + (t === "abajo" ? 1 : -1);
-      if (otra >= 0 && otra < filas.length) enfocar(otra, foco.fila === 0 ? 0 : otra === 0 ? 9 : foco.col); // los botones estan a la derecha
+      if (otra >= 0 && otra < filas.length) enfocar(otra, otra === 0 ? 9 : corrida(otra) + (foco.fila === 0 ? 0 : foco.col - corrida(foco.fila))); // los botones estan a la derecha
     } else if (t === "ok" || t === "andar") filas[foco.fila][foco.col].hacer();
     else if (t === "atras") {
-      if (foco.fila > 1) enfocar(1, 0);
+      if (foco.fila > 1 || (busca && foco.fila && foco.col)) enfocar(1, 0);
+      else if (busca) cerrarBusqueda();
       else if (app) app.salir();
     }
+  }
+
+  // ---- El buscador: una fila por sitio, que se corre para el costado. Cada sitio aparece apenas contesta (buscador.py)
+  const SITIOS = { youtube: "YouTube", bilibili: "Bilibili", cctv: "CCTV", archive: "Internet Archive", odysee: "Odysee", rtve: "RTVE Play", niconico: "Niconico" };
+  let busca = null; // { texto, sitios, cabeza, movio }
+
+  function buscar(texto) {
+    cerrarCuadro();
+    busca = {
+      texto, movio: false, cabeza: nuevo("h2"),
+      sitios: Object.keys(SITIOS).map((id) => ({ id, el: nuevo("div"), tira: nuevo("div", "fila"), cosas: [], pagina: 0, mas: false, buscado: "", va: false, fallo: false })),
+    };
+    llenar($("filas"), busca.cabeza, ...busca.sitios.map((s) => s.el));
+    busca.sitios.forEach(traer);
+    pintarBusqueda();
+  }
+  function cerrarBusqueda() {
+    busca = null;
+    pintado = "";
+    foco = { fila: 0, col: 0, id: "buscar" };
+    pintarBiblioteca();
+  }
+
+  async function traer(s) {
+    const b = busca, pagina = s.pagina + 1;
+    s.va = true;
+    s.fallo = false;
+    let d = null;
+    try { d = await pedir(`/api/web/buscar?sitio=${s.id}&q=${encodeURIComponent(b.texto)}&pagina=${pagina}&lang=${ingles ? "en" : "es"}`); } catch (e) { /* la PC no contesto */ }
+    s.va = false;
+    if (b !== busca) return; // mientras tanto busco otra cosa
+    if (d && !d.fallo) {
+      const nuevas = d.videos.filter((v) => !s.cosas.some((c) => c.v.url === v.url)).map((v) => hallado(s, v));
+      s.pagina = pagina;
+      s.mas = d.mas && (pagina === 1 || nuevas.length > 0);
+      s.buscado = d.buscado;
+      s.cosas = s.cosas.concat(nuevas);
+      s.tira.append(...nuevas.map((c) => c.el));
+      if (pagina === 1 && nuevas.length) llenar(s.el, nuevo("h2", "", SITIOS[s.id] + (d.buscado ? ` · ${T.buscado.replace("{x}", d.buscado)}` : "")), s.tira);
+      nuevas.slice(0, 5).forEach((c) => c.verFoto());
+    } else if (pagina === 1) s.fallo = true;
+    else s.mas = false;
+    if (!actual) pintarBusqueda();
+  }
+
+  function pintarBusqueda() {
+    const b = busca, faltan = b.sitios.filter((s) => s.va && !s.pagina), fallaron = b.sitios.filter((s) => s.fallo), arriba = [];
+    const nombres = (l) => l.map((s) => SITIOS[s.id]).join(", "), chino = b.sitios.filter((s) => s.buscado)[0], hay = b.sitios.some((s) => s.cosas.length);
+    if (!faltan.length && fallaron.length) {
+      arriba.push(boton(T.otraVez, "otraVez", () => {
+        b.movio = hay; // si todavia no habia nada, el foco va al primer resultado que llegue
+        fallaron.forEach(traer);
+        pintarBusqueda();
+      }));
+    }
+    if (chino) arriba.push(boton(T.enChino.replace("{x}", chino.buscado), "chino", () => buscar(chino.buscado))); // en todos, sin tener que escribirlo
+    arriba.push(boton(T.otra, "buscar", cuadroBuscar));
+    llenar($("botones"), ...arriba.map((x) => x.el));
+    llenar(b.cabeza, nuevo("strong", "", T.resultados.replace("{x}", b.texto)), nuevo("span", "", faltan.length ? T.buscandoEn.replace("{x}", nombres(faltan))
+      : fallaron.length === b.sitios.length ? T.falloTodo : fallaron.length ? T.fallo.replace("{x}", nombres(fallaron)) : hay ? "" : T.nada));
+    filas = [arriba].concat(b.sitios.filter((s) => s.cosas.length).map((s) => s.cosas));
+    let esta = null;
+    if (b.movio) filas.forEach((f, i) => f.forEach((c, j) => { if (c.id === foco.id) esta = [i, j]; }));
+    if (esta) enfocar(esta[0], esta[1]);
+    else enfocar(b.movio ? foco.fila : Math.min(1, filas.length - 1), b.movio ? foco.col : 0); // hasta que toque algo, en el primer resultado
+  }
+
+  /** Cuantas tarjetas de esa fila quedaron corridas a la izquierda. */
+  const corrida = (fila) => (fila && filas[fila][0].el.parentNode.corrida) || 0;
+  function correr(cosa, col) {
+    const tira = cosa.el.parentNode, s = busca.sitios.filter((x) => x.tira === tira)[0];
+    tira.corrida = entre(tira.corrida || 0, Math.max(0, col - 3), col);
+    tira.style.transform = `translateX(${-25 * tira.corrida}%)`;
+    s.cosas.slice(tira.corrida, tira.corrida + 9).forEach((c) => c.verFoto());
+    if (s.mas && !s.va && col > s.cosas.length - 6) traer(s);
+  }
+
+  /** La foto de un video que está en otro sitio. Va como imagen y no de fondo: en un fondo Android dice de qué página sale el pedido, y Bilibili la niega. */
+  function ponerFoto(foto, link) {
+    const img = nuevo("img");
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.remove(); // sin foto queda el fondo liso
+    img.src = link;
+    foto.insertBefore(img, foto.firstChild);
+  }
+
+  function hallado(s, v) {
+    const el = nuevo("div", "video"), foto = nuevo("div", "foto"), vistas = v.vistas || 0;
+    const cuantas = vistas >= 1e6 ? `${(vistas / 1e6).toFixed(1).replace(".", ingles ? "." : ",")}${T.millon}` : vistas >= 1000 ? `${Math.round(vistas / 1000)}${T.mil}` : vistas;
+    const c = {
+      el, id: `${s.id} ${v.id}`, v, hacer: () => cuadroVideo(c),
+      datos: [v.canal, vistas ? T.vistas.replace("{x}", cuantas) : ""].filter(Boolean).join(" · "),
+      verFoto() { if (v.foto && !c.pedida) { c.pedida = true; ponerFoto(foto, v.foto); } },
+      marcar() { v.esta = true; foto.append(nuevo("span", "estado ya", T.yaEsta)); },
+    };
+    if (v.duracion) foto.append(nuevo("span", "tiempo", reloj(v.duracion * 1000)));
+    if (v.esta) c.marcar();
+    el.append(foto, nuevo("div", "nombre", v.titulo), nuevo("div", "canal", c.datos));
+    return c;
   }
 
   /** Si la red se cortó justo mientras cargaba, la pantalla puede quedar sin su diseño: así no se entiende nada. */
@@ -197,7 +305,7 @@
       const otra = version && version !== general.version;
       version = general.version; // ya: hasta la 3.0.1 la app no la deja recargarse, y ahí sigue con la pantalla que tiene
       if (otra || !conDiseno()) return location.reload(); // la PC se actualizó: esta pantalla también
-      pintarBiblioteca();
+      if (!busca) pintarBiblioteca();
       if (app) app.lista();
     } catch (e) { /* sin la PC: la app muestra su propia pantalla de espera */ } finally { pidiendo = false; }
   }
@@ -205,16 +313,45 @@
   // ---- Los cuadros
   let cuadro = null;
   function abrirCuadro(titulo, texto, botones, col) {
-    llenar($("cuadro"), nuevo("h2", "", titulo), nuevo("p", "", texto), ...botones.map((b) => b.el));
+    const dice = nuevo("div", "dice");
+    dice.append(nuevo("h2", "", titulo), nuevo("p", "", texto), ...botones.map((b) => b.el));
+    llenar($("cuadro"), dice);
     $("cuadro").hidden = false;
     cuadro = { botones, col };
     botones[col].el.classList.add("foco");
+    return dice;
   }
-  function cuadroAgregar() {
-    abrirCuadro(T.agregarTitulo, T.agregarTexto, [boton(T.escribir, "escribir", () => {
-      if (app) app.escribir(T.enlace);
-      else agregar(window.prompt(T.enlace) || "");
-    }), boton(T.listo, "listo", cerrarCuadro)], 1);
+  function cuadroBuscar() {
+    pedir("/api/web/buscar?sitio=preparar").catch(() => {}); // escribir con el control lleva un rato: el traductor se va prendiendo
+    const dice = abrirCuadro(T.buscar, T.buscarTexto, [boton(T.escribir, "escribir", () => {
+      if (app) app.escribir(T.queBuscar);
+      else llego(window.prompt(T.queBuscar) || "");
+    }), boton(T.volver, "volver", cerrarCuadro)], 0);
+    // El codigo abre la app del celular en su buscador. Lo da la pagina publica, asi solo aparece si el link anda; no lleva ninguna clave
+    const qr = nuevo("img"), lado = nuevo("div", "celular"), otra = nuevo("p", "chico", T.sinQr);
+    lado.append(nuevo("h2", "", T.celular), qr, nuevo("p", "", T.conQr));
+    dice.append(otra);
+    qr.onload = () => { otra.remove(); dice.parentNode.append(lado); };
+    qr.src = "https://zimu.stream/agregar/qr.svg";
+  }
+  /** Lo que escribio: un link se agrega, y lo demas se busca. */
+  function llego(texto) {
+    if (/https?:\/\/|^\S+\.[a-z]{2,}\/\S+$/i.test(texto)) agregar(texto);
+    else if (texto) buscar(texto);
+  }
+  /** Un video de los que encontro. */
+  function cuadroVideo(c) {
+    const v = c.v, ver = () => {
+      const mio = general.videos.filter((x) => x.id === v.id)[0];
+      if (!mio || !mio.has_video) return avisar((mio && mio.error) || T.noEsta);
+      cerrarCuadro();
+      abrir(mio);
+    };
+    const dice = abrirCuadro(v.titulo, [SITIOS[c.id.split(" ")[0]], v.duracion ? reloj(v.duracion * 1000) : "", c.datos].filter(Boolean).join(" · "),
+      [v.esta ? boton(T.ver, "ver", ver) : boton(T.agregar, "agregar", () => agregar(v.url, c)), boton(T.volver, "volver", cerrarCuadro)], 0);
+    const foto = nuevo("div", "foto");
+    if (v.foto) ponerFoto(foto, v.foto);
+    dice.insertBefore(foto, dice.firstChild);
   }
   /** La primera vez, Android abre una lista con todas las apps, sin decir qué hay que hacer. */
   function cuadroPermiso() {
@@ -232,10 +369,10 @@
     cuadro.col = entre(cuadro.col + (t === "derecha" ? 1 : -1), 0, cuadro.botones.length - 1);
     cuadro.botones[cuadro.col].el.classList.add("foco");
   }
-  async function agregar(texto) {
-    if (!texto) return;
+  async function agregar(texto, hallada) {
     try {
       await pedir("/api/web/add", { url: texto, idioma: ingles ? "en" : "es" });
+      if (hallada) hallada.marcar();
       cerrarCuadro();
       avisar(T.agregado);
       refrescar();
@@ -445,7 +582,8 @@
     $("opciones").hidden = $("palabra").hidden = $("reproductor").hidden = true;
     $("biblioteca").hidden = false;
     pintado = "";
-    pintarBiblioteca();
+    if (busca) pintarBusqueda();
+    else pintarBiblioteca();
     refrescar();
   }
 
@@ -639,8 +777,8 @@
           else { cerrarVideo(); avisar(T.noAnda); }
         }
       }
-    } else if (que === "texto") agregar(d.texto);
-    else if (que === "actualizacion") { act = d; if (!actual && version) pintarBiblioteca(); } // antes de tener los videos no: el foco quedaría en el botón
+    } else if (que === "texto") llego(d.texto);
+    else if (que === "actualizacion") { act = d; if (!actual && !busca && version) pintarBiblioteca(); } // antes de tener los videos no: el foco quedaría en el botón
     else if (que === "sale") cerrarVideo();
   };
 

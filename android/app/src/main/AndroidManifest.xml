@@ -50,6 +50,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- El codigo QR de la tele: abre la app en el buscador, sin preguntar con que abrirlo (zimu.stream/.well-known/assetlinks.json) -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="zimu.stream" android:path="/agregar" />
+            </intent-filter>
+            <!-- Y el boton de esa pagina, si el telefono igual la abrio en el navegador -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="zimustream" android:host="agregar" />
+            </intent-filter>
         </activity>
 
         <!-- El icono. En la que se instala encima de la de antes de la 3.0 lleva el nombre que tenia ahi: con otro, el telefono saca

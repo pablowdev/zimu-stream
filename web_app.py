@@ -26,6 +26,8 @@ from http.cookies import SimpleCookie
 
 import requests
 
+import buscador
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
 
@@ -57,6 +59,7 @@ APP_FILES = {  # la interfaz: la ventana de la PC y el navegador
     "/app/app.js": ("app.js", _JS),
     "/app/ajustes.js": ("ajustes.js", _JS),
     "/app/enlaces.js": ("enlaces.js", _JS),
+    "/app/buscador.js": ("buscador.js", _JS),
     "/app/formatos.js": ("formatos.js", _JS),
     "/app/vistos.js": ("vistos.js", _JS),
     "/app/offline.js": ("offline.js", _JS),
@@ -566,6 +569,13 @@ def downloader_base_url():
     return None
 
 
+def con_titulo(trabajo):
+    """Lo que baja el descargador, con el titulo que se vio en el buscador: el lo sabe recien al terminar."""
+    if not isinstance(trabajo, dict) or trabajo.get("title"):
+        return trabajo
+    return {**trabajo, "title": buscador.ficha(trabajo.get("url")).get("titulo", "")}
+
+
 def downloader_status():
     base = downloader_base_url()
     if not base:
@@ -577,8 +587,8 @@ def downloader_status():
             return {
                 "available": True,
                 "url": base,
-                "current": data.get("current"),
-                "queue": data.get("queue") or [],
+                "current": con_titulo(data.get("current")),
+                "queue": [con_titulo(j) for j in data.get("queue") or []],
                 "history": (data.get("history") or [])[:8],
                 "tools": data.get("tools") or {},
             }
@@ -1415,6 +1425,10 @@ def handle_get(handler, srv, path):
         handler.send_json(overview_data(srv, handler.base(), is_remote=is_remote_request(handler)))
         return True
 
+    if path == "/api/web/buscar":
+        handler.send(*buscar_videos(srv, *((query.get(k) or [""])[0] for k in ("q", "sitio", "pagina", "lang"))))
+        return True
+
     if path == "/api/web/lookup":
         text = (query.get("text") or [""])[0]
         handler.send_json(lookup_chinese(srv, text))
@@ -1800,10 +1814,7 @@ def handle_post(handler, srv, path):
         if url and not re.search(r"[?&]list=[A-Za-z0-9_-]+", url):
             handler.send(400, '{"error":"Ese enlace no parece una playlist de YouTube."}')
             return True
-        conf_path = os.path.join(srv.DATOS, "config.json")
-        conf = srv.read_json(conf_path) or {}
-        conf["youtube_playlist"] = url
-        srv.write_json(conf_path, conf)
+        _write_config_file(srv.DATOS, {**_read_config_file(srv.DATOS), "youtube_playlist": url})
         srv._yt_wake.set()
         handler.send_json({"ok": True, "playlist": url})
         return True
@@ -1875,9 +1886,30 @@ def agregar_videos(srv, texto, origen, opciones=None):
                 continue
             out["tip"] = ("High quality downloads are off: turn them on in Settings > Videos." if en else
                           "Las descargas en alta calidad están apagadas: se prenden en Configuración > Videos.")
-        if srv.yt_add(vid, origen, None if e.sitio == "youtube" else e.url):
+        if srv.yt_add(vid, origen, None if e.sitio == "youtube" else e.url, buscador.ficha(e.url)):
             out["added"].append(vid)
     return 200, out
+
+
+def buscar_videos(srv, q, sitio, pagina, idioma):
+    """Lo que encuentra uno de los sitios del buscador (buscador.py), y cuales ya estan en la biblioteca. Que un sitio no conteste no es una
+    falla de esta PC: va con codigo 200, y la pantalla sigue con los demas."""
+    if sitio == "preparar":  # todavia esta escribiendo
+        srv.ia_alistar()
+        return 200, "{}"
+    q, idioma = re.sub(r"\s+", " ", q).strip()[:100], "en" if idioma.lower() == "en" else "es"
+    if not q or sitio not in buscador.SITIOS:
+        return 400, '{"error":"No entendí qué hay que buscar."}'
+    try:
+        d = buscador.buscar(sitio, q, min(buscador.PAGINAS, int(pagina)) if re.fullmatch(r"[1-9]\d?", pagina) else 1, idioma, srv.ydl, srv.en_chino)
+    except buscador.NoContesta as e:
+        srv.log("Buscador:", sitio, "no contesto:", str(e)[:200])
+        d = {"sitio": sitio, "nombre": buscador.NOMBRES[sitio], "buscado": "", "mas": False, "videos": [], "fallo": True}
+    db, videos = srv.yt_db(), []
+    for v in d["videos"]:
+        vid = v["url"][-11:] if sitio == "youtube" else srv.enlace_id(v["url"])
+        videos.append({**v, "id": vid, "esta": bool(db.get(vid)) and not db[vid].get("borrado")})
+    return 200, json.dumps({**d, "videos": videos}, ensure_ascii=False)
 
 
 def handle_share(handler, srv, query):

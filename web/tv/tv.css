@@ -16,15 +16,19 @@ h1 b { color: #ff6b70; font-weight: 600; }
 .ventana { position: absolute; top: 7.6vw; left: 0; right: 0; bottom: 0; overflow: hidden; }
 #filas { padding: 0 4vw 3vw; transition: transform .22s ease-out; }
 h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; }
-.fila { display: flex; margin: 0 -.9vw 1.1vw; }
+.fila { display: flex; margin: 0 -.9vw 1.1vw; transition: transform .22s ease-out; }
 .video { flex: 0 0 25%; width: 25%; padding: 0 .9vw; }
 .foto { position: relative; height: 0; padding-top: 56.25%; border-radius: .9vw; background: #1a2436 center/cover no-repeat; box-shadow: 0 0 0 0 #fff; transition: transform .16s ease-out; }
+.foto img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
 .foco .foto { transform: scale(1.05); box-shadow: 0 0 0 .32vw #fff, 0 1vw 2.6vw rgba(0, 0, 0, .6); }
 .tiempo, .estado { position: absolute; bottom: .6vw; right: .6vw; padding: .1vw .6vw; border-radius: .45vw; background: rgba(0, 0, 0, .8); font-size: 1.2vw; }
 .estado { left: .6vw; right: auto; background: #e5484d; color: #fff; }
+.estado.ya { background: #2c7a4b; }
 .visto { position: absolute; left: 0; bottom: 0; height: .45vw; border-radius: 0 0 0 .9vw; background: #ff5a5f; }
 .nombre { margin-top: .95vw; height: 3.9vw; overflow: hidden; font-size: 1.45vw; line-height: 1.95vw; color: #c4cfdf; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .foco .nombre { color: #fff; }
+.canal { height: 1.8vw; overflow: hidden; font-size: 1.2vw; line-height: 1.8vw; color: #8b99b0; white-space: nowrap; text-overflow: ellipsis; }
+#filas strong { margin-right: 1.4vw; font-size: 2vw; font-weight: 500; color: #fff; }
 .vacio { max-width: 56vw; margin: 9vw auto 0; text-align: center; font-size: 2vw; color: #b9c4d6; }
 .vacio strong { display: block; margin-bottom: 1vw; font-size: 3vw; color: #fff; }
 
@@ -76,8 +80,17 @@ h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; 
 .opcion .valor { color: #fff; font-weight: 500; white-space: nowrap; }
 .opcion.foco .valor::before { content: "‹  "; opacity: .75; }
 .opcion.foco .valor::after { content: "  ›"; opacity: .75; }
-#cuadro { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 12vw 20vw 0; background: rgba(6, 9, 15, .93); text-align: center; }
+#cuadro { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 8vw; background: rgba(6, 9, 15, .97); text-align: center; }
+.dice { max-width: 60vw; }
+.dice h2 { max-height: 9.6vw; overflow: hidden; }
+.dice .foto { width: 34vw; height: 19.1vw; margin: 0 auto 1.6vw; padding: 0; }
+.celular { flex: none; width: 28vw; margin-left: 5vw; padding: 2vw; border-radius: 1.4vw; background: #131c2b; }
+.celular img { display: block; width: 21vw; height: 21vw; margin: 0 auto 1.4vw; padding: 1vw; border-radius: 1vw; background: #fff; }
+#cuadro .celular h2 { font-size: 2vw; }
+#cuadro .celular p { margin: 0; font-size: 1.5vw; }
+#cuadro p.chico { margin: 2.4vw 0 0; font-size: 1.5vw; }
 #cuadro h2 { padding: 0 0 1.4vw; font-size: 3vw; color: #fff; }
+#cuadro h2, #cuadro p { text-wrap: balance; }
 #cuadro p { margin-bottom: 1.4vw; font-size: 1.9vw; color: #c4cfdf; }
 #cuadro .boton { display: inline-block; margin: 1.4vw .7vw 0; font-size: 1.8vw; }
 #aviso { position: absolute; left: 50%; top: 2.4vw; transform: translateX(-50%); max-width: 80vw; padding: 1vw 2vw; border-radius: 1vw; background: #f3f6fc; color: #0b0f17; font-size: 1.7vw; font-weight: 500; text-align: center; box-shadow: 0 1vw 3vw rgba(0, 0, 0, .5); }

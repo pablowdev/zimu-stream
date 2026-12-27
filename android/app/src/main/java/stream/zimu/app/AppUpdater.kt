@@ -18,6 +18,8 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.IntentCompat
@@ -38,7 +40,8 @@ import kotlin.concurrent.thread
 /**
  * Actualizacion automatica de la app.
  *
- * Mira cual es la ultima version publicada, la baja por Wi-Fi y la instala cuando nadie la esta usando. Android solo acepta una
+ * Cada vez que se abre, y cada 5 minutos mientras se la usa, mira cual es la ultima version publicada. Si hay una nueva la baja por
+ * Wi-Fi y la ofrece con un boton; si nadie lo toca, se instala sola un minuto despues de cerrar la app. Android solo acepta una
  * version nueva con la misma firma que la instalada: nadie mas puede mandar un programa por este camino.
  * Desde Android 12, si el usuario permitio una vez que Zimu Stream instale sus versiones, no se le pregunta nada. En los anteriores,
  * o sin ese permiso, la app muestra un aviso y Android pide confirmar.
@@ -49,12 +52,14 @@ object AppUpdater {
 
     data class Release(val version: String, val code: Long, val url: String, val sha256: String, val bytes: Long)
 
-    private const val CHECK_EVERY_MS = 2 * 3_600_000L
-    private const val JOB_EVERY_MS = 6 * 3_600_000L
+    private const val CHECK_EVERY_MS = 60_000L // al abrirla
+    private const val WHILE_OPEN_MS = 5 * 60_000L
+    private const val JOB_EVERY_MS = 3_600_000L // sin abrirla
+    private const val AFTER_USE_MS = 60_000L // alcanza para ir a copiar un link y volver
     private const val ASKED_FOR_MS = 10 * 60_000L
     private const val TAG = "ZimuStream"
     private const val JOB_PERIODIC = 1
-    private const val JOB_AFTER_USE = 2
+    const val JOB_AFTER_USE = 2
 
     /** Descargas y consultas que la app tiene en marcha: mientras haya alguna no se instala nada. */
     val working = AtomicInteger()
@@ -68,6 +73,7 @@ object AppUpdater {
     @Volatile private var askedByUser = false
     @Volatile private var lastCheck = 0L // no se guarda: cada vez que Android arranca la app de cero, se mira de nuevo
     private var attached = false
+    private val clock by lazy { Handler(Looper.getMainLooper()) }
     private val openScreens = AtomicInteger()
     private val refreshing = AtomicBoolean()
     private val http by lazy {
@@ -80,6 +86,7 @@ object AppUpdater {
     fun stateJson(ctx: Context): JSONObject = JSONObject().apply {
         put("version", installedName(ctx))
         put("latest", latest?.version ?: "")
+        put("checked", System.currentTimeMillis() - lastCheck in 0 until JOB_EVERY_MS)
         put("mb", (latest?.bytes ?: 0L) / 1_000_000)
         put("stage", stage.name.lowercase())
         put("pct", pct)
@@ -135,23 +142,38 @@ object AppUpdater {
         }
         askedByUser = false
         onChange?.invoke()
-        if (now - lastCheck !in 0 until CHECK_EVERY_MS || stage == Stage.AVAILABLE) {
-            thread { if (refresh(ctx, byUser = false) && openScreens.get() <= 0) onLeave(ctx) } // la cerro mientras se bajaba
-        }
+        look(ctx, CHECK_EVERY_MS)
+        lookAgain(ctx)
+    }
+
+    /** Mira si hay una version nueva, salvo que se haya mirado hace menos de `age`. */
+    fun look(ctx: Context, age: Long) {
+        if (System.currentTimeMillis() - lastCheck in 0 until age && stage != Stage.AVAILABLE) return
+        thread { if (refresh(ctx, byUser = false) && openScreens.get() <= 0) onLeave(ctx) } // la cerro mientras se bajaba
+    }
+
+    /** Mientras la app esta abierta: la version nueva se ofrece sin tener que cerrarla y volver a abrirla. */
+    private fun lookAgain(ctx: Context) {
+        clock.removeCallbacksAndMessages(null)
+        clock.postDelayed({
+            if (stage != Stage.FAILED) look(ctx, CHECK_EVERY_MS) // si no se pudo instalar, que se llegue a leer
+            lookAgain(ctx)
+        }, WHILE_OPEN_MS)
     }
 
     fun onLeave(ctx: Context) {
+        clock.removeCallbacksAndMessages(null)
         if (stage != Stage.READY || !canInstallAlone(ctx)) return
-        schedule(ctx, JOB_AFTER_USE) { // si a los 5 minutos nadie la volvio a abrir, se instala
-            setMinimumLatency(5 * 60_000L)
-            setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        schedule(ctx, JOB_AFTER_USE) {
+            setMinimumLatency(AFTER_USE_MS)
+            setBackoffCriteria(AFTER_USE_MS, JobInfo.BACKOFF_POLICY_EXPONENTIAL) // si justo la volvio a abrir, o esta sonando algo
         }
     }
 
     private fun schedule(ctx: Context, id: Int, options: JobInfo.Builder.() -> Unit) {
         val jobs = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
         val service = ComponentName(ctx, UpdateJob::class.java)
-        if (id == JOB_PERIODIC && jobs.getPendingJob(id)?.service == service) return // la de antes de la 3.0 llamaba a otra, que ya no esta
+        if (id == JOB_PERIODIC && jobs.getPendingJob(id)?.let { it.service == service && it.intervalMillis == JOB_EVERY_MS } == true) return // la de una version anterior se cambia
         try {
             jobs.schedule(JobInfo.Builder(id, service).apply(options).build())
         } catch (_: Exception) { // sin esto igual se busca cada vez que se abre la app
@@ -192,7 +214,7 @@ object AppUpdater {
                 return true
             }
             if (known != null && File(apk(ctx, known).path + ".part").exists()) lastCheck = 0 // quedo a medias: sigue la proxima vez que se abra
-            set(if (known != null && byUser) Stage.CUT else Stage.NONE) // si nadie la pidio, no molesta
+            set(if (known == null) Stage.NONE else if (byUser) Stage.CUT else Stage.AVAILABLE) // ya se sabe que hay una: el boton no se va
             return false
         } finally {
             refreshing.set(false)
@@ -300,10 +322,13 @@ object AppUpdater {
     private fun canInstallAlone(ctx: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && allowed(ctx) && !Mudanza.isBefore(ctx) &&
         prefs(ctx).getLong("needs_tap", 0) != (latest?.code ?: -1L)
 
-    /** En segundo plano: solo si no hay nada abierto, sonando ni bajando. */
-    fun installAlone(ctx: Context) {
+    /** En segundo plano: solo si no hay nada abierto, sonando ni bajando. Devuelve false si hay que probar otra vez en un rato. */
+    fun installAlone(ctx: Context): Boolean {
+        if (!canInstallAlone(ctx)) return true // tiene que tocar el boton: insistir no cambia nada
         val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (canInstallAlone(ctx) && openScreens.get() <= 0 && working.get() <= 0 && !audio.isMusicActive && claimInstall()) install(ctx)
+        if (openScreens.get() > 0 || working.get() > 0 || audio.isMusicActive) return false
+        if (claimInstall()) install(ctx)
+        return true
     }
 
     /** El boton y la tarea de fondo pueden llegar a la vez: instala uno solo. */
@@ -413,10 +438,11 @@ class UpdateReceiver : BroadcastReceiver() {
 class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread {
+            var again = false
             try {
-                if (AppUpdater.refresh(applicationContext, byUser = false)) AppUpdater.installAlone(applicationContext)
+                if (AppUpdater.refresh(applicationContext, byUser = false)) again = !AppUpdater.installAlone(applicationContext)
             } finally {
-                jobFinished(params, false)
+                jobFinished(params, again && params.jobId == AppUpdater.JOB_AFTER_USE) // la otra ya se repite sola
             }
         }
         return true

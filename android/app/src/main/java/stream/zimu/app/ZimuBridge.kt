@@ -76,6 +76,10 @@ class ZimuBridge(
     @JavascriptInterface
     fun getUpdateState(): String = AppUpdater.stateJson(activity).toString()
 
+    /** Entro a ver la version: se mira en el momento. */
+    @JavascriptInterface
+    fun lookForUpdate() = AppUpdater.look(activity.applicationContext, 5_000)
+
     @JavascriptInterface
     fun updateApp() {
         activity.runOnUiThread { AppUpdater.update(activity) }
@@ -224,6 +228,16 @@ class ZimuBridge(
     @JavascriptInterface
     fun lookupOnPc(cbId: Int, text: String) = runAsync(cbId) {
         pcSync.lookupText(text)
+    }
+
+    @JavascriptInterface
+    fun searchOnPc(cbId: Int, site: String, text: String, page: Int, lang: String) = runAsync(cbId) {
+        pcSync.search(site, text, page, lang)
+    }
+
+    @JavascriptInterface
+    fun searchYouTube(cbId: Int, text: String, lang: String) = runAsync(cbId) {
+        pcSync.searchYouTube(text, lang)
     }
 
     @JavascriptInterface
