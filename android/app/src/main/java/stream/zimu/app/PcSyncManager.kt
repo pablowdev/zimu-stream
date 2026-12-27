@@ -172,7 +172,9 @@ class PcSyncManager(private val store: LocalVideoStore) {
                 )
             }
             if (!resp.isSuccessful) {
-                throw RuntimeException(parsed.optString("error", "Error de conexión (${resp.code})"))
+                val why = parsed.optString("error", "Error de conexión (${resp.code})")
+                // Desde 500 es que la PC no esta (apagada, dormida o sin internet), y 429 que Cloudflare frena un rato. Lo demas lo decidio ella.
+                throw if (resp.code < 500 && resp.code != 429) PcRefusedException(why) else RuntimeException(why)
             }
             return parsed
         }
@@ -435,3 +437,6 @@ class PcSyncManager(private val store: LocalVideoStore) {
 }
 
 class PcAuthException(message: String) : Exception(message)
+
+/** La PC contesto que no: insistir no sirve. */
+class PcRefusedException(message: String) : RuntimeException(message)

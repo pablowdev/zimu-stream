@@ -55,7 +55,7 @@ class ZimuBridge(
             } catch (e: PcAuthException) {
                 resolveCb(cbId, false, JSONObject().put("auth_required", true).put("message", e.message ?: "Requiere clave"))
             } catch (e: Exception) {
-                resolveCb(cbId, false, JSONObject().put("message", e.message ?: "Error inesperado"))
+                resolveCb(cbId, false, JSONObject().put("message", e.message ?: "Error inesperado").put("refused", e is PcRefusedException))
             } finally {
                 AppUpdater.working.decrementAndGet()
             }

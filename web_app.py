@@ -1688,15 +1688,7 @@ def handle_post(handler, srv, path):
         auto_download = bool(body.get("auto_download", True))
         quality = str(body.get("quality") or "Full HD 1080p (MP4 - Recomendado)")
         db = srv.yt_db()
-        dl_st = downloader_status()
-        dl_active_ids = set()
-        if dl_st.get("available"):
-            cur = dl_st.get("current") or {}
-            if cur.get("url"):
-                dl_active_ids.update(srv.yt_parse_ids(str(cur.get("url"))))
-            for q in dl_st.get("queue") or []:
-                if isinstance(q, dict) and q.get("url"):
-                    dl_active_ids.update(srv.yt_parse_ids(str(q.get("url"))))
+        dl_active_ids = bajando(srv)
 
         already_on_pc = []
         queued_on_pc = []
@@ -1846,6 +1838,12 @@ def handle_post(handler, srv, path):
 DESCARGA = {"quality": "Full HD 1080p (MP4 - Recomendado)", "no_playlist": True, "sub_es": True, "sub_en": True, "sub_zh": True, "sub_auto": True}
 
 
+def bajando(srv):
+    """Los de YouTube que el descargador ya tiene en marcha o en cola."""
+    st = downloader_status()
+    return {v for j in [st["current"], *st["queue"]] if isinstance(j, dict) for v in srv.yt_parse_ids(str(j.get("url") or ""))}
+
+
 def agregar_videos(srv, texto, origen, opciones=None):
     """Agrega los videos que haya en un texto: un link pelado o el mensaje entero que copio la app al compartir. Los de YouTube los baja
     el descargador, si esta prendido; los demas, el propio addon. Devuelve (codigo, respuesta)."""
@@ -1856,13 +1854,17 @@ def agregar_videos(srv, texto, origen, opciones=None):
     if not videos:
         return 400, {"error": srv.por_que_no(texto, en)}
     out = {"ok": True, "via": "addon", "added": [], "ya": [], "total_ids": len(videos), "sitios": list(dict.fromkeys(e.nombre for e in videos.values()))}
-    db = srv.yt_db()
+    db, en_marcha = srv.yt_db(), bajando(srv)
     for vid, e in videos.items():
         antes = db.get(vid) or {}
         if antes.get("estado") == "listo" and not antes.get("borrado") and srv.yt_video_path(vid):
             out["ya"].append(vid)
             continue
         if e.sitio == "youtube" and downloader_base_url():
+            if vid in en_marcha:  # el celular lo pide de nuevo si se corto antes de que le llegara la respuesta
+                out["via"] = "descargador"
+                out["added"].append(vid)
+                continue
             pedido = {**DESCARGA, **{k: v for k, v in (opciones or {}).items() if k in DESCARGA or k == "cookie_mode"}}
             res = downloader_post("/api/download", {**pedido, "url": e.url, "output_dir": srv.local_folder()})
             if res is not None:

@@ -18,7 +18,8 @@
       copiedClose: "No agregar",
       paste: "Pegar",
       addVideo: "+ Agregar video",
-      ytLoginPrompt: "YouTube pidió iniciar sesión para leer los subtítulos de este video. Conectá tu cuenta una sola vez (queda solo en tu teléfono).",
+      ytLoginPrompt: "YouTube pide una cuenta para este video. Si tenés Zimu Stream en tu PC no hace falta: vinculala y lo prepara ella.",
+      linkPcBtn: "📷 Vincular mi PC",
       ytConnectBtn: "🔑 Conectar cuenta de YouTube",
       ytLogoutBtn: "Cerrar sesión",
       downloadingPc: "Descargando en tu PC",
@@ -122,9 +123,9 @@
       updVersion: (v) => `Versión ${v}`,
       updVersionAuto: (v) => `Versión ${v} · se actualiza sola`,
       updVersionNext: (v, n) => `Versión ${v} · la ${n} se instala sola cuando no estés usando la app`,
-      settingsTitle: "⚙️ Cuenta y sincronización",
+      settingsTitle: "⚙️ Configuración",
       ytSecTitle: "Cuenta de YouTube",
-      ytSecDesc: "Necesaria si YouTube pide confirmar tu cuenta al traer los subtítulos. Queda guardada solo en tu teléfono.",
+      ytSecDesc: "Solo hace falta si usás el celular sin una PC y YouTube te la pide. Queda guardada solo en tu teléfono.",
       ytStatusOn: "✓ Conectada",
       ytStatusOff: "Sin conectar",
       pcSecTitle: "Sincronizar con tu PC (opcional)",
@@ -142,7 +143,10 @@
       siteNo: (s) => `Por ahora no puedo con los videos de ${s}.`,
       listNo: "Ese link es de una lista entera. Abrí el video que querés y copiá su link.",
       stepFetchingYt: "Buscando subtítulos en YouTube...",
+      stepToPc: "Pasándoselo a tu PC...",
       sentPc: "Tu PC lo está bajando y le pone los subtítulos. Cuando esté listo, lo ves acá.",
+      waitingPc: (n) => `Tu PC no contesta. ${n === 1 ? "Anoté el video" : `Anoté ${n} videos`} y se ${n === 1 ? "lo" : "los"} paso cuando abras esta app con la PC prendida.`,
+      pcFailed: (x) => `Tu PC no pudo bajar ${x ? `«${x}»` : "el video"}. En Zimu Stream de la PC dice qué pasó.`,
       needsPc: (s) => `Los videos de ${s} los prepara tu PC. Abrí Zimu Stream ahí, vinculado con este celular, y volvé a probar.`,
       stepBuildingPinyin: "Armando pinyin y diccionario HSK...",
       stepModelDl: "Descargando traductor local (solo la primera vez)...",
@@ -190,7 +194,8 @@
       copiedClose: "Don't add",
       paste: "Paste",
       addVideo: "+ Add video",
-      ytLoginPrompt: "YouTube asked to sign in to read this video's subtitles. Sign in once (stays strictly on your phone).",
+      ytLoginPrompt: "YouTube asks for an account for this video. If you have Zimu Stream on your PC you don't need one: link it and the PC prepares the video.",
+      linkPcBtn: "📷 Link my PC",
       ytConnectBtn: "🔑 Connect YouTube account",
       ytLogoutBtn: "Sign out",
       downloadingPc: "Downloading on your PC",
@@ -294,9 +299,9 @@
       updVersion: (v) => `Version ${v}`,
       updVersionAuto: (v) => `Version ${v} · updates by itself`,
       updVersionNext: (v, n) => `Version ${v} · ${n} installs by itself when you are not using the app`,
-      settingsTitle: "⚙️ Account & Sync",
+      settingsTitle: "⚙️ Settings",
       ytSecTitle: "YouTube account",
-      ytSecDesc: "Needed if YouTube asks to confirm your account to read subtitles. Stored strictly on this phone.",
+      ytSecDesc: "Only needed if you use the phone without a PC and YouTube asks for it. Stored strictly on this phone.",
       ytStatusOn: "✓ Connected",
       ytStatusOff: "Not connected",
       pcSecTitle: "Sync with your PC (optional)",
@@ -314,7 +319,10 @@
       siteNo: (s) => `Videos from ${s} don't work for now.`,
       listNo: "That link is a whole playlist. Open the video you want and copy its link.",
       stepFetchingYt: "Fetching subtitles from YouTube...",
+      stepToPc: "Sending it to your PC...",
       sentPc: "Your PC is downloading it and adding the subtitles. It will show up here when it's ready.",
+      waitingPc: (n) => `Your PC isn't answering. I noted ${n === 1 ? "the video" : `${n} videos`}: ${n === 1 ? "it goes" : "they go"} to your PC when you open this app with the PC on.`,
+      pcFailed: (x) => `Your PC couldn't download ${x ? `“${x}”` : "the video"}. Zimu Stream on the PC says what happened.`,
       needsPc: (s) => `${s} videos are prepared by your PC. Open Zimu Stream there, linked to this phone, and try again.`,
       stepBuildingPinyin: "Building pinyin & HSK dictionary...",
       stepModelDl: "Downloading local translator (first time only)...",
@@ -592,8 +600,9 @@
 
   function renderStatusPills() {
     refreshEnvSync();
+    renderNotes();
     const pill = $("statusPillBtn");
-    const hasPc = Boolean(state.env.pc && state.env.pc.pc_url);
+    const hasPc = linkedPc();
     if (hasPc && state.pcOnline) {
       pill.textContent = t("pillPcOnline");
       pill.className = "pill pill-green pill-btn";
@@ -612,6 +621,7 @@
     $("syncNowQuickBtn").style.display = hasPc ? "inline-flex" : "none";
 
     // Modal de ajustes
+    $("ytSection").style.display = !hasPc || state.env.yt_logged_in ? "block" : "none";
     const ytPill = $("ytSessionPill");
     if (state.env.yt_logged_in) {
       ytPill.textContent = t("ytStatusOn");
@@ -863,6 +873,7 @@
           state.pcOnline = true;
           state.pcOverview = res.overview;
           followOthers(Vistos.juntar(res.overview.videos, sendSeen));
+          followNotes(res.overview);
           if (!silentSync) {
             const pcN = (res.overview.videos || []).length;
             const pushedN = (res.queued_on_pc || []).length;
@@ -927,20 +938,74 @@
     $("addHint").style.display = text ? "block" : "none";
   }
 
-  // Los de los demas sitios los baja la PC, que tambien les pone los subtitulos
-  async function addOnPc(links) {
+  // ---- Lo que prepara la PC: los de los demas sitios, y los de YouTube que el celular no puede traer solo (sin subtitulos en chino, o si
+  // YouTube pide una cuenta). Asi, con una PC vinculada, la cuenta no hace falta en el celular. Si la PC no contesta queda anotado, y se le
+  // pasa la proxima vez que conteste. La clave va sin «zimu_»: no tiene que volver de la copia que hace keepSettings.
+  const linkedPc = () => Boolean(state.env.pc && state.env.pc.pc_url);
+  const notes = () => { try { return JSON.parse(localStorage.getItem("para_pc")) || []; } catch { return []; } };
+  const waitingNotes = () => notes().filter((n) => !n.sent);
+  function keepNotes(list) {
+    localStorage.setItem("para_pc", JSON.stringify(list.slice(-40)));
+    renderNotes();
+  }
+  function renderNotes() {
+    const n = waitingNotes().length;
+    $("waitText").textContent = n ? `⏳ ${t("waitingPc", n)}` : "";
+    $("waitBox").style.display = n && linkedPc() && !state.sendingNotes ? "flex" : "none";
+  }
+
+  /** Le pasa a la PC lo anotado, de a uno. Devuelve lo que explico la PC si no quiso alguno. */
+  function sendNotes() {
+    if (state.sendingNotes) return state.sendingNotes;
+    const run = async () => {
+      let refused = "";
+      for (let n; (n = waitingNotes()[0]);) {
+        const { url } = n;
+        try {
+          await nativeCall("sendVideoToPc", url, "Full HD 1080p (MP4 - Recomendado)");
+          keepNotes(notes().map((x) => (x.url === url ? { url, sent: Date.now() } : x)));
+        } catch (err) {
+          if (err && (err.refused || err.auth_required)) refused = err.message;
+          if (!err || !err.refused) break; // no contesta, o hay que escanear otra vez el codigo QR: queda para la proxima
+          keepNotes(notes().filter((x) => x.url !== url));
+        }
+      }
+      return refused;
+    };
+    state.sendingNotes = run().finally(() => { state.sendingNotes = null; renderNotes(); });
+    return state.sendingNotes;
+  }
+
+  /** La PC contesto: avisa si no pudo bajar algo que le paso este celular, y le pasa lo que quedo anotado. */
+  async function followNotes(overview) {
+    const dl = overview.downloader || {}, there = new Set((overview.videos || []).map((v) => v.id));
+    const isIt = (id) => (job) => Boolean(job) && parseYouTubeId(job.url) === id;
+    keepNotes(notes().filter((n) => {
+      const id = parseYouTubeId(n.url);
+      if (!n.sent) return true;
+      if (!id || there.has(id)) return false; // los de los demas sitios aparecen enseguida en la lista, con su estado
+      if ([dl.current, ...(dl.queue || [])].some(isIt(id))) return true;
+      const job = (dl.history || []).find(isIt(id));
+      if (job && job.status === "error") showHint(t("pcFailed", job.title));
+      return job ? job.status === "done" : Date.now() - n.sent < 864e5;
+    }));
+    if (waitingNotes().length && !state.sendingNotes) showHint((await sendNotes()) || (waitingNotes().length ? "" : t("sentPc")));
+  }
+
+  async function addOnPc(links, done = "sentPc") {
     $("ytLoginBanner").style.display = "none";
     showHint("");
-    try {
-      if (state.pcOnline) await nativeCall("sendVideoToPc", links.map((l) => l.url).join(" "), "Full HD 1080p (MP4 - Recomendado)");
-      showHint(state.pcOnline ? t("sentPc") : t("needsPc", links[0].nombre));
-      if (state.pcOnline) {
-        $("urlInput").value = "";
-        refreshAll(true);
-      }
-    } catch (err) {
-      showHint((err && err.message) || "Error");
-    }
+    if (!linkedPc()) return showHint(t("needsPc", links[0].nombre));
+    const urls = links.map((l) => l.url);
+    keepNotes([...notes().filter((n) => !urls.includes(n.url)), ...urls.map((url) => ({ url }))]);
+    $("urlInput").value = "";
+    state.pendingRetryUrl = "";
+    setExtractProgress(t("stepToPc"), 90);
+    const refused = await sendNotes();
+    setExtractProgress("");
+    const waits = waitingNotes().some((n) => urls.includes(n.url));
+    showHint(refused || (waits ? "" : t(done)));
+    if (!waits) refreshAll(true);
   }
 
   // ---- Lo que se copio en otra app: se ofrece una sola vez, y nunca se agrega solo
@@ -987,30 +1052,19 @@
     setExtractProgress(t("stepFetchingYt"), 15);
 
     try {
-      const ext = await nativeCall("extractYouTube", vid);
+      const ext = await nativeCall("extractYouTube", vid).catch((err) => err);
 
       if (!ext || !ext.ok) {
         const reason = (ext && ext.reason) || "ERROR";
+        if (reason === "CANCELLED" || reason === "DESTROYED") return;
+        const noZh = reason === "NO_ZH_SUBS" || reason === "EMPTY_TRACK";
+        if (linkedPc()) return await addOnPc([{ url: `https://www.youtube.com/watch?v=${vid}` }], noZh ? "noZhSubsSentPc" : "sentPc");
         if (reason === "LOGIN_REQUIRED") {
           state.pendingRetryUrl = `https://www.youtube.com/watch?v=${vid}`;
           $("ytLoginBanner").style.display = "flex";
           return;
         }
-        if (reason === "NO_ZH_SUBS" || reason === "EMPTY_TRACK") {
-          if (state.pcOnline) {
-            try {
-              await nativeCall("sendVideoToPc", `https://www.youtube.com/watch?v=${vid}`, "Full HD 1080p (MP4 - Recomendado)");
-              $("addHint").textContent = t("noZhSubsSentPc");
-              $("addHint").style.display = "block";
-              $("urlInput").value = "";
-              refreshAll(true);
-              return;
-            } catch {}
-          }
-          $("addHint").textContent = t("noZhSubsNoPc");
-          $("addHint").style.display = "block";
-          return;
-        }
+        if (noZh) return showHint(t("noZhSubsNoPc"));
         showToast((ext && ext.message) || "No pude cargar los subtítulos de YouTube.");
         return;
       }
@@ -2006,7 +2060,9 @@
         $("settingsModal").style.display = "none";
         st.style.display = "none";
         showToast(t("syncedToast", pcN, pushedN));
-        await refreshAll(true);
+        refreshEnvSync();
+        const stuck = window.ZimuEnlaces.buscar(state.pendingRetryUrl);
+        await (stuck.length ? addOnPc(stuck) : refreshAll(true));
       } else {
         st.textContent = "No pude conectar con tu PC.";
       }
@@ -2121,6 +2177,11 @@
       renderUpdate();
     });
 
+    $("waitDropBtn").addEventListener("click", () => {
+      keepNotes(notes().filter((n) => n.sent));
+      showHint("");
+    });
+    $("linkPcBannerBtn").addEventListener("click", () => $("scanQrBtn").click());
     $("ytLoginBannerBtn").addEventListener("click", () => {
       window.ZimuAndroid && window.ZimuAndroid.openYouTubeLogin();
     });

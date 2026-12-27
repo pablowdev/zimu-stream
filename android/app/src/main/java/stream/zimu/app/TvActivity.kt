@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -133,7 +134,13 @@ class TvActivity : AppCompatActivity() {
 
     // ---- La pantalla que manda la PC
     private inner class Client : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true // la tele no navega a ningun otro lado
+        /** La tele no navega a ningun otro lado. Su propia pantalla si se recarga (lo pide ella cuando la PC cambia de version): Android tambien pregunta. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = request.url.toString() != view.url
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            pageReady = false // hasta que la pantalla nueva avise que esta lista: si algo no llega entero, se pide de nuevo
+            pageAsked = System.currentTimeMillis()
+        }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             // la pantalla o una de sus piezas no llego entera: se pide de nuevo enseguida, sin esperar los 15 segundos

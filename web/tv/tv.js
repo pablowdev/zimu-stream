@@ -19,6 +19,7 @@
       copia: "Tu PC lo está adaptando para esta tele: {x} %", sinLugar: "No queda lugar en el disco de tu PC para preparar este video.", traduciendo: "Traduciendo al inglés…", sinRed: "Tu PC no contesta. Fijate que esté prendida.",
       agregarTitulo: "Agregar un video", agregarTexto: "Lo más fácil es desde el celular: abrí el video, tocá Compartir y elegí Zimu Stream. Aparece acá solo.",
       escribir: "Escribir el enlace", listo: "Listo", enlace: "Link del video", agregado: "Listo. Tu PC lo está preparando y va a aparecer acá.",
+      permiso: "La primera vez, la tele te pide permiso. En la lista que se abre, buscá Zimu Stream, activala y volvé con el botón Atrás.", permisoSi: "Abrir la lista", permisoNo: "Ahora no",
       opciones: "Opciones", subtitulos: "Subtítulos", traduccion: "Traducción", tamano: "Tamaño", velocidad: "Velocidad", principio: "Ver desde el principio",
       sigue: "Seguís desde {x}. Para verlo desde el principio, apretá ↓",
       modos: { completo: "Los tres", pinyin: "Chino y pinyin", espanol: "Chino y {x}", hanzi: "Solo chino", nada: "Apagados" },
@@ -38,6 +39,7 @@
       copia: "Your PC is adapting it for this TV: {x}%", sinLugar: "There isn't enough disk space on your PC to prepare this video.", traduciendo: "Translating to English…", sinRed: "Your PC is not answering. Make sure it is on.",
       agregarTitulo: "Add a video", agregarTexto: "The easiest way is from your phone: open the video, tap Share and pick Zimu Stream. It shows up here on its own.",
       escribir: "Type the link", listo: "Done", enlace: "Video link", agregado: "Done. Your PC is getting it ready and it will show up here.",
+      permiso: "The first time, your TV asks for permission. In the list that opens, find Zimu Stream, turn it on and press the Back button.", permisoSi: "Open the list", permisoNo: "Not now",
       opciones: "Options", subtitulos: "Subtitles", traduccion: "Translation", tamano: "Size", velocidad: "Speed", principio: "Watch from the beginning",
       sigue: "Resuming at {x}. To watch from the beginning, press ↓",
       modos: { completo: "All three", pinyin: "Chinese and pinyin", espanol: "Chinese and {x}", hanzi: "Chinese only", nada: "Off" },
@@ -117,7 +119,7 @@
     pintado = huella;
 
     const arriba = [];
-    if (act.latest && ["available", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => app.actualizar()));
+    if (act.latest && ["available", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => (act.allowed ? app.actualizar() : cuadroPermiso())));
     else if (act.latest && (act.stage === "downloading" || act.stage === "installing") && act.asked) arriba.push(boton(T.bajando.replace("{x}", act.pct || 0), "actualizar", () => {}));
     arriba.push(boton(T.agregar, "agregar", cuadroAgregar));
     llenar($("botones"), ...arriba.map((b) => b.el));
@@ -192,25 +194,31 @@
         if (desde && actual.pausa && deOtros.indexOf(actual.v.id) >= 0) { ir(desde); avisarDesde(desde); }
         return;
       }
-      if ((version && version !== general.version) || !conDiseno()) return location.reload(); // la PC se actualizó: esta pantalla también
-      version = general.version;
+      const otra = version && version !== general.version;
+      version = general.version; // ya: hasta la 3.0.1 la app no la deja recargarse, y ahí sigue con la pantalla que tiene
+      if (otra || !conDiseno()) return location.reload(); // la PC se actualizó: esta pantalla también
       pintarBiblioteca();
       if (app) app.lista();
     } catch (e) { /* sin la PC: la app muestra su propia pantalla de espera */ } finally { pidiendo = false; }
   }
 
-  // ---- Agregar un video
+  // ---- Los cuadros
   let cuadro = null;
+  function abrirCuadro(titulo, texto, botones, col) {
+    llenar($("cuadro"), nuevo("h2", "", titulo), nuevo("p", "", texto), ...botones.map((b) => b.el));
+    $("cuadro").hidden = false;
+    cuadro = { botones, col };
+    botones[col].el.classList.add("foco");
+  }
   function cuadroAgregar() {
-    const lugar = $("cuadro");
-    const botones = [boton(T.escribir, "escribir", () => {
+    abrirCuadro(T.agregarTitulo, T.agregarTexto, [boton(T.escribir, "escribir", () => {
       if (app) app.escribir(T.enlace);
       else agregar(window.prompt(T.enlace) || "");
-    }), boton(T.listo, "listo", cerrarCuadro)];
-    llenar(lugar, nuevo("h2", "", T.agregarTitulo), nuevo("p", "", T.agregarTexto), ...botones.map((b) => b.el));
-    lugar.hidden = false;
-    cuadro = { botones, col: 1 };
-    botones[1].el.classList.add("foco");
+    }), boton(T.listo, "listo", cerrarCuadro)], 1);
+  }
+  /** La primera vez, Android abre una lista con todas las apps, sin decir qué hay que hacer. */
+  function cuadroPermiso() {
+    abrirCuadro(T.actualizar, T.permiso, [boton(T.permisoSi, "si", () => { cerrarCuadro(); app.actualizar(); }), boton(T.permisoNo, "no", cerrarCuadro)], 0);
   }
   function cerrarCuadro() {
     cuadro = null;

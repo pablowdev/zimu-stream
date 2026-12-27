@@ -86,6 +86,7 @@ object AppUpdater {
         put("asked", askedByUser)
         put("auto", canInstallAlone(ctx))
         put("can_ask", Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !allowed(ctx))
+        put("allowed", allowed(ctx))
         put("move", Mudanza.state(ctx))
         put("move_pct", Mudanza.percent())
     }

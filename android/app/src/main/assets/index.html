@@ -65,6 +65,11 @@
           <button type="button" class="btn btn-ghost btn-sm" id="copiedCloseBtn" data-i18n-title="copiedClose">✕</button>
         </div>
 
+        <div id="waitBox" class="copied-box wait-box" style="display:none;">
+          <span id="waitText"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="waitDropBtn" data-i18n-title="copiedClose">✕</button>
+        </div>
+
         <!-- Progreso de extraccion y traduccion local en el telefono -->
         <div id="extractCard" class="extract-box" style="display:none;">
           <div class="row-between">
@@ -74,10 +79,11 @@
           <div class="progress-track"><div class="progress-fill" id="extractFill" style="width:10%;"></div></div>
         </div>
 
-        <!-- Aviso para conectar cuenta de YouTube cuando YouTube exige sesion -->
+        <!-- Solo sin una PC vinculada: con ella, de los videos en los que YouTube pide una cuenta se ocupa la PC -->
         <div id="ytLoginBanner" class="login-prompt-box" style="display:none;">
-          <p class="small" id="ytLoginMsg" data-i18n="ytLoginPrompt">YouTube pidió iniciar sesión para leer los subtítulos de este video. Conectá tu cuenta una sola vez (queda solo en tu teléfono).</p>
-          <button type="button" class="btn btn-primary btn-sm" id="ytLoginBannerBtn" data-i18n="ytConnectBtn">🔑 Conectar cuenta de YouTube</button>
+          <p class="small" id="ytLoginMsg" data-i18n="ytLoginPrompt">YouTube pide una cuenta para este video. Si tenés Zimu Stream en tu PC no hace falta: vinculala y lo prepara ella.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="linkPcBannerBtn" data-i18n="linkPcBtn">📷 Vincular mi PC</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="ytLoginBannerBtn" data-i18n="ytConnectBtn">🔑 Conectar cuenta de YouTube</button>
         </div>
 
         <div id="addHint" class="inline-notice" style="display:none;"></div>
@@ -309,24 +315,12 @@
     </section>
   </main>
 
-  <!-- ==================== MODAL: CUENTA DE YOUTUBE Y SINCRONIZACION CON PC ==================== -->
+  <!-- ==================== MODAL: CONFIGURACION (la PC; y la cuenta de YouTube, solo para quien no tiene una) ==================== -->
   <div class="modal-bg" id="settingsModal" style="display:none;">
     <div class="modal modal-lg">
       <div class="row-between">
-        <h3 data-i18n="settingsTitle">⚙️ Cuenta y sincronización</h3>
+        <h3 data-i18n="settingsTitle">⚙️ Configuración</h3>
         <button type="button" class="btn btn-ghost btn-sm" data-close-modal="settingsModal">✕</button>
-      </div>
-
-      <div class="modal-section">
-        <div class="row-between" style="margin-bottom:8px;">
-          <div class="section-mini-title" style="margin:0;" data-i18n="ytSecTitle">Cuenta de YouTube</div>
-          <span id="ytSessionPill" class="pill pill-muted">...</span>
-        </div>
-        <p class="muted small" style="margin:0 0 10px;" data-i18n="ytSecDesc">Necesaria si YouTube pide confirmar tu cuenta al traer los subtítulos. Queda guardada solo en tu teléfono.</p>
-        <div class="row-gap">
-          <button type="button" class="btn btn-primary btn-sm grow" id="ytLoginBtn" data-i18n="ytConnectBtn">🔑 Conectar cuenta de YouTube</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="ytLogoutBtn" style="display:none;" data-i18n="ytLogoutBtn">Cerrar sesión</button>
-        </div>
       </div>
 
       <div class="modal-section">
@@ -349,6 +343,18 @@
             <button type="button" class="btn btn-subtle btn-sm grow" id="pcSyncNowBtn" data-i18n="syncNowBtn">🔄 Sincronizar</button>
             <button type="button" class="btn btn-ghost btn-sm" id="pcDisconnectBtn" data-i18n="disconnectBtn">Desconectar</button>
           </div>
+        </div>
+      </div>
+
+      <div class="modal-section" id="ytSection">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div class="section-mini-title" style="margin:0;" data-i18n="ytSecTitle">Cuenta de YouTube</div>
+          <span id="ytSessionPill" class="pill pill-muted">...</span>
+        </div>
+        <p class="muted small" style="margin:0 0 10px;" data-i18n="ytSecDesc">Solo hace falta si usás el celular sin una PC y YouTube te la pide. Queda guardada solo en tu teléfono.</p>
+        <div class="row-gap">
+          <button type="button" class="btn btn-primary btn-sm grow" id="ytLoginBtn" data-i18n="ytConnectBtn">🔑 Conectar cuenta de YouTube</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="ytLogoutBtn" style="display:none;" data-i18n="ytLogoutBtn">Cerrar sesión</button>
         </div>
       </div>
 
