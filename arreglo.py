@@ -1,5 +1,5 @@
 """
-El arreglo de subtitulos de Zimu Subtitler: para cualquier pelicula o serie de Stremio, un subtitulo en el idioma del usuario que
+El arreglo de subtitulos de Zimu Stream: para cualquier pelicula o serie de Stremio, un subtitulo en el idioma del usuario que
 vaya a tiempo con lo que se oye. En Stremio es una opcion mas, dentro de "Español" (o "English").
 
 1. Apenas se elige, y sin tocar el video: por el nombre del archivo se reconoce de que version es, y los subtitulos de esa misma
@@ -488,7 +488,7 @@ def lengua(codigo):
     return _DE_CODIGO.get((codigo or "").lower(), "")
 
 
-Z = "Zimu Subtitler: "
+Z = "Zimu Stream: "
 AVISOS = {
     "es": {
         "escuchando": Z + "estoy escuchando el video para poner este subtítulo a tiempo. En un minuto, retrocedé un poco o volvé a elegirlo.",
@@ -498,14 +498,14 @@ AVISOS = {
                            "o volvé a elegir este.",
         "sigue": Z + "hasta acá llegué por ahora. Para seguir, retrocedé un poco o volvé a elegir este subtítulo.",
         "mejor": Z + "en unos {n} minutos va a estar mejor traducido: retrocedé un poco o volvé a elegir este subtítulo.",
-        "sin_cuenta": Z + "puede que este subtítulo no vaya a tiempo. Si usás RealDebrid, conectalo en Zimu Subtitler de tu PC y lo acomodo "
+        "sin_cuenta": Z + "puede que este subtítulo no vaya a tiempo. Si usás RealDebrid, conectalo en Zimu Stream de tu PC y lo acomodo "
                           "escuchando el video.",
         "otra_conexion": Z + "puede que este subtítulo no vaya a tiempo. No puedo escuchar el video, porque tu PC está en otra conexión a internet.",
         "no_encontrado": Z + "puede que este subtítulo no vaya a tiempo. No encontré el video en tu RealDebrid para escucharlo.",
         "no_pude": Z + "puede que este subtítulo no vaya a tiempo. No pude escuchar el video para acomodarlo.",
         "no_coincide": Z + "ningún subtítulo coincide con este video. Este es el más parecido.",
         "nada": Z + "no hay subtítulos para este video, y no pude escucharlo para escribirlos.",
-        "nada_sin_cuenta": Z + "no hay subtítulos para este video. Si usás RealDebrid, conectalo en Zimu Subtitler de tu PC y los escribo escuchándolo.",
+        "nada_sin_cuenta": Z + "no hay subtítulos para este video. Si usás RealDebrid, conectalo en Zimu Stream de tu PC y los escribo escuchándolo.",
         "nada_ocupado": Z + "ahora no puedo bajar los subtítulos. En unos minutos, retrocedé un poco o volvé a elegir este.",
     },
     "en": {
@@ -515,14 +515,14 @@ AVISOS = {
         "escribiendo": Z + "no subtitle works for this video, so I'm writing it while I listen. In {n} minutes, go back a little or choose this one again.",
         "sigue": Z + "this is as far as I got. To continue, go back a little or choose this subtitle again.",
         "mejor": Z + "in about {n} minutes the translation will be better: go back a little or choose this subtitle again.",
-        "sin_cuenta": Z + "this subtitle may not be on time. If you use RealDebrid, connect it in Zimu Subtitler on your PC and I'll fix it by "
+        "sin_cuenta": Z + "this subtitle may not be on time. If you use RealDebrid, connect it in Zimu Stream on your PC and I'll fix it by "
                           "listening to the video.",
         "otra_conexion": Z + "this subtitle may not be on time. I can't listen to the video, because your PC is on another internet connection.",
         "no_encontrado": Z + "this subtitle may not be on time. I couldn't find the video in your RealDebrid to listen to it.",
         "no_pude": Z + "this subtitle may not be on time. I couldn't listen to the video to fix it.",
         "no_coincide": Z + "no subtitle matches this video. This is the closest one.",
         "nada": Z + "there are no subtitles for this video, and I couldn't listen to it to write them.",
-        "nada_sin_cuenta": Z + "there are no subtitles for this video. If you use RealDebrid, connect it in Zimu Subtitler on your PC and I'll write them while I listen.",
+        "nada_sin_cuenta": Z + "there are no subtitles for this video. If you use RealDebrid, connect it in Zimu Stream on your PC and I'll write them while I listen.",
         "nada_ocupado": Z + "I can't download the subtitles right now. In a few minutes, go back a little or choose this one again.",
     },
 }
@@ -626,7 +626,10 @@ APURO = 45  # segundos que se le dedican, como mucho, a ubicar los cortes
 EN_DUDA = 6  # lineas entre los dos pedazos que rodean a un corte: con esas pocas ya no se busca mas
 # Lo que no se guarda en el disco.  desde: la direccion del que mira; probado: cuando se intento sin exito, y a_pedido: si fue eligiendolo;
 # rapido: ya se miro que version es, y frenado: sin poder bajar todo, asi que hay que mirarlo de nuevo
-DE_AHORA = {"desde": "?", "elegido": 0, "paso": "", "motivo": "", "rapido": False, "frenado": False, "probado": 0, "a_pedido": False, "cedio": False}
+DE_AHORA = {"desde": "?", "elegido": 0, "paso": "", "motivo": "", "rapido": False, "frenado": False, "probado": 0, "a_pedido": False, "cedio": False,
+            # solo en los videos de la app: cual es, el idioma en que se habla, los subtitulos de al lado y a quien avisarle cuanto va
+            "propio": "", "habla": "", "suyos": [], "avisar": None}
+DE_LA_PC = "archivo:"  # asi empieza la "direccion" de un subtitulo que esta en esta PC
 
 
 class Cede(Exception):
@@ -642,7 +645,7 @@ class Arreglos:
         self._cond = threading.Condition(threading.RLock())
         self._fichas, self._cola, self._haciendo, self._ultima = {}, [], "", ""  # la cola, de menor a mayor apuro
         self._rapidos, self._subs, self._frenado = set(), collections.OrderedDict(), 0.0
-        self._hilo = None
+        self._hilo, self._abierto, self._esperan = None, threading.local(), 0  # el que escucha: si este hilo ya lo tiene, y cuantos lo esperan
         self.rd.al_conectar = self._prepararse
         self._uso = srv.read_json(os.path.join(self.carpeta, "uso.json")) or {}
         for x in list(os.scandir(self.carpeta)):  # lo que no se mira hace meses
@@ -783,8 +786,12 @@ class Arreglos:
 
     def _ceder(self, r, sin_perder=False):
         """Lo ultimo que eligieron va primero. El que ya cedio no vuelve a sacar a otro, salvo donde no se pierde nada: si no, con dos
-        televisores se frenarian uno al otro sin terminar nunca."""
+        televisores se frenarian uno al otro sin terminar nunca. Los videos de la app (propios.py) se preparan de fondo: ceden siempre."""
         with self._cond:
+            if r["propio"]:
+                if self._esperan:
+                    raise Cede
+                return
             otro = self._fichas[self._cola[-1]] if self._cola else r
             if otro["elegido"] > r["elegido"] and (sin_perder or not otro["cedio"]):
                 raise Cede
@@ -813,13 +820,16 @@ class Arreglos:
                     self._cond.notify_all()
 
     # ---- los subtitulos que hay
+    def _todos(self, r):
+        """Los que estan al lado del video, si es un archivo de esta PC, y los de OpenSubtitles."""
+        return r["suyos"] + [s for s in (self.srv.os_list(r["kind"], r["vid"]) if r["vid"] else []) if not self.srv.is_forced(s)]
+
     def _hay(self, r):
-        return {lengua(s.get("lang")) for s in self.srv.os_list(r["kind"], r["vid"]) if not self.srv.is_forced(s)} - {""}
+        return {lengua(s.get("lang")) for s in self._todos(r)} - {""}
 
     def _lista(self, r):
         """[(parecido, subtitulo)], primero los hechos para una version del video que se llame como el archivo."""
-        subs = [s for s in self.srv.os_list(r["kind"], r["vid"]) if not self.srv.is_forced(s)]
-        return sorted(((parecido(r["nombre"], s), s) for s in subs), key=lambda x: -x[0])
+        return sorted(((1.0 if s in r["suyos"] else parecido(r["nombre"], s), s) for s in self._todos(r)), key=lambda x: -x[0])
 
     def _opciones(self, r, leng, cuantos=8):
         """Los subtitulos en ese idioma, bajados."""
@@ -861,10 +871,11 @@ class Arreglos:
                 self._subs.move_to_end(url)
                 return self._subs[url]
         srv = self.srv
-        if time.time() < self._frenado:
+        if time.time() < self._frenado and not url.startswith(DE_LA_PC):
             return []
         try:
-            x = sin_propaganda(srv.parse_srt(getattr(srv.download, "__wrapped__", srv.download)(url)))
+            x = sin_propaganda(srv.read_srt_file(url[len(DE_LA_PC):]) if url.startswith(DE_LA_PC)
+                               else srv.parse_srt(getattr(srv.download, "__wrapped__", srv.download)(url)))
         except Exception as e:  # uno que no baja no frena a los demas
             codigo = getattr(getattr(e, "response", None), "status_code", 0)
             srv.log("Subtítulo a tiempo: uno no bajó:", type(e).__name__, codigo or "")
@@ -975,7 +986,7 @@ class Arreglos:
         mbps = f["bytes"] * 8e-6 / f["dura"] if f["bytes"] and f["dura"] else 8
         largo = max(8.0, min(20.0, MB_POR_PEDAZO * 8 / mbps))
         lugares = donde_escuchar(guia, f["dura"], 12, largo)
-        hilos = (4 if mbps < 12 else 2 if mbps < 40 else 1) if url.startswith("https") else 1  # la tele, si baja por torrent, no da para mas
+        hilos = (4 if mbps < 12 else 2 if mbps < 40 else 1) if not url.startswith("http:") else 1  # la tele, si baja por torrent, no da para mas
         for audio in audios[:2]:
             ref = self._oir_y_buscar(r, url, audio, texto, lugares, largo, hilos, hay)
             if ref:
@@ -1047,17 +1058,32 @@ class Arreglos:
 
     @contextlib.contextmanager
     def _oyente(self):
-        """El modelo que pasa la voz a palabras. Mientras tanto la IA que traduce suelta la placa de video."""
-        srv = self.srv
-        with srv._whisper_lock, srv.placa_libre():
-            modelo = srv.abrir_whisper()
-            try:
-                yield modelo
-            finally:
-                with contextlib.suppress(Exception):
-                    modelo.model.unload_model()
-                del modelo
-                gc.collect()
+        """El modelo que pasa la voz a palabras. Mientras tanto la IA que traduce suelta la placa de video. Si este hilo ya lo tiene
+        abierto, es el mismo: abrirlo tarda."""
+        srv, ya = self.srv, getattr(self._abierto, "modelo", None)
+        if ya is not None:
+            yield ya
+            return
+        with self._cond:
+            self._esperan += 1
+        try:
+            srv._whisper_lock.acquire()
+        finally:
+            with self._cond:
+                self._esperan -= 1
+        try:
+            with srv.placa_libre():
+                modelo = self._abierto.modelo = srv.abrir_whisper()
+                try:
+                    yield modelo
+                finally:
+                    self._abierto.modelo = None
+                    with contextlib.suppress(Exception):
+                        modelo.model.unload_model()
+                    del modelo
+                    gc.collect()
+        finally:
+            srv._whisper_lock.release()
 
     @staticmethod
     def _que_idioma(modelo, sonidos):
@@ -1096,7 +1122,7 @@ class Arreglos:
 
     def _buscar(self, r, oido, leng):
         """El subtitulo en ese idioma que va con lo escuchado. Primero entre los mas parecidos; si no alcanza, entre todos."""
-        ref, total = None, sum(lengua(s.get("lang")) == leng for s in self.srv.os_list(r["kind"], r["vid"]))
+        ref, total = None, sum(lengua(s.get("lang")) == leng for s in self._todos(r))
         for cuantos in (8, 16, 30):
             ref = referencia(oido, self._opciones(r, leng, cuantos))
             if cuantos >= total or (ref and ref[2] >= 0.5 and len(ref[1]) == 1):
@@ -1163,27 +1189,29 @@ class Arreglos:
                 return {**ref, "oido": dicho, "como": f"escuchando ({era}) y buscando en {a}"}
         return None
 
-    def _terminar(self, r, ref):
-        """Con la referencia a tiempo, el subtitulo en el idioma del usuario. Devuelve como quedo, para el registro."""
+    def _en_el_suyo(self, r, ref):
+        """Con la referencia a tiempo, el subtitulo hecho por personas en el idioma del usuario, tambien a tiempo: (lineas, sub) o None."""
         suyo, leng, original = r["idioma"], ref["leng"], ref["opcion"].lineas
-        lineas = mover(original, ref["mapa"])
-        self._chino(r, ref)
-        sub = ref["opcion"].sub
-        if leng != suyo:
-            t = None
-            for cuantos in (8, 30):
-                t = t or traduccion(original, self._opciones(r, suyo, cuantos))
+        if leng == suyo:
+            return mover(original, ref["mapa"]), ref["opcion"].sub
+        for cuantos in (8, 30):
+            t = traduccion(original, self._opciones(r, suyo, cuantos))
             if t:  # el corte del video ya se sabe donde esta, por lo que se escucho
-                lineas, sub = mover(t[0].lineas, componer(t[1], ref["mapa"])), t[0].sub
-            else:  # las lineas no empiezan juntas, pero quizas digan lo mismo
-                ops = self._opciones(r, suyo, 30) if leng in ("en", "zh") else []
-                x = referencia(self._en_otro(ref["oido"], leng, suyo), ops) if ops else None
-                if x and len(x[1]) == 1:
-                    lineas, sub = mover(x[0].lineas, x[1]), x[0].sub
-                elif self._traducir(r, lineas, leng, listo=True):
-                    return f"traducido de {leng}"
-                else:
-                    raise RuntimeError(f"no hay con que traducir de {leng}")
+                return mover(t[0].lineas, componer(t[1], ref["mapa"])), t[0].sub
+        # las lineas no empiezan juntas, pero quizas digan lo mismo
+        ops = self._opciones(r, suyo, 30) if leng in ("en", "zh") else []
+        x = referencia(self._en_otro(ref["oido"], leng, suyo), ops) if ops else None
+        return (mover(x[0].lineas, x[1]), x[0].sub) if x and len(x[1]) == 1 else None
+
+    def _terminar(self, r, ref):
+        """Lo que sale de la referencia. Devuelve como quedo, para el registro."""
+        self._chino(r, ref)
+        va = self._en_el_suyo(r, ref)
+        if not va:
+            if self._traducir(r, mover(ref["opcion"].lineas, ref["mapa"]), ref["leng"], listo=True):
+                return f"traducido de {ref['leng']}"
+            raise RuntimeError(f"no hay con que traducir de {ref['leng']}")
+        lineas, sub = va
         corrido = [round(x.corrimiento, 1) for x in ref["mapa"]]
         self._poner(r, guardar=True, listo=True, paso="listo", como="a_tiempo", lineas=plano(lineas), archivo=sub.get("subtitleFileName") or "")
         return f"{len(lineas)} líneas, la referencia estaba corrida {corrido} s y coincide {ref['coincide']:.0%}"
@@ -1232,7 +1260,7 @@ class Arreglos:
                 if c["zh"] in ya:
                     c.update({suyo: ya[c["zh"]], suyo + "_src": "ia"})
             srv.write_json(donde, d)
-        if listo and srv.ia_falta(d, suyo):
+        if listo and not r["propio"] and srv.ia_falta(d, suyo):
             srv.ia_pedir("arreglo", r["clave"], 0, suyo, 0)
 
     def _rapida(self, lineas, leng, suyo):
@@ -1257,9 +1285,9 @@ class Arreglos:
     def _escribir(self, r, url, f):
         """Por partes, y cada una queda para mirar apenas esta. Si se corto, sigue desde donde quedo."""
         srv, suyo, t0, dura, monta = self.srv, r["idioma"], time.time(), f["dura"], 8.0
-        audio = next((a for a in f["audio"] if a["comun"] and not a["comentario"]), f["audio"][0])
-        leng = lengua(audio["lengua"])
-        ritmo = max(2.5, min(20.0, 45 / max(1, f["bytes"] * 8e-6 / dura)))  # sin sacarle internet a la tele
+        audio = fuente.principal(f)
+        leng = r["habla"] or lengua(audio["lengua"])
+        ritmo = None if r["propio"] else max(2.5, min(20.0, 45 / max(1, f["bytes"] * 8e-6 / dura)))  # sin sacarle internet a la tele
         todas = (srv.read_json(self.texto(r["clave"])) or {"cues": []})["cues"] if r["como"] == "escrito" else []
         hecho, corte = r["hasta"] / 1000 if todas else 0.0, todas[-1]["b"] / 1000 - 0.2 if todas else 0.0
         hasta = lambda a: dura if dura - a < 900 else a + (300 if a == 0 else 600)  # la primera es mas corta: la estan esperando
@@ -1268,11 +1296,16 @@ class Arreglos:
             """Se monta unos segundos con la anterior: la frase que quedo cortada en una esta entera en la otra."""
             desde, largo = max(0.0, a - monta), hasta(a) - max(0.0, a - monta)
             for vuelta in range(3):
-                so, _ = fuente.pedazo(url, desde, largo, audio["pista"], None, 1800, ritmo, parar)
+                try:
+                    so, _ = fuente.pedazo(url, desde, largo, audio["pista"], None, 1800, ritmo, parar)
+                except RuntimeError:
+                    if not (r["propio"] and a):
+                        raise
+                    so = []  # un archivo que quedo a medio bajar: hasta donde llega
                 if parar.is_set():
                     break
-                if len(so) / 16000 > largo - 5 or (hasta(a) == dura and vuelta):  # el sonido puede terminar antes que la imagen
-                    return desde, so
+                if len(so) / 16000 > largo - 5 or ((r["propio"] or hasta(a) == dura) and vuelta):  # el sonido puede terminar antes que la imagen
+                    return desde, so, len(so) / 16000 < largo - 5
             raise RuntimeError("el video se corta al leerlo")
 
         self._poner(r, paso="escribiendo")
@@ -1283,24 +1316,57 @@ class Arreglos:
                 while hecho < dura:
                     while not wait([sigue], 1).done:
                         self._ceder(r)
-                    (desde, so), fin = sigue.result(), hasta(hecho)
+                    (desde, so, termina), fin = sigue.result(), hasta(hecho)
+                    if termina:
+                        fin = dura
                     if fin < dura:
                         sigue = h.submit(leer, fin)
                     leng = leng or self._que_idioma(modelo, [(0, so[:16000 * 60]), (0, so[len(so) // 2:][:16000 * 60])])
-                    directo = leng in ("en", "zh", suyo)  # del resto, Whisper lo pasa al ingles
-                    dicho = self._oir(modelo, [(desde, so)], leng, "transcribe" if directo else "translate")[0][1]
-                    nuevas = [c for c in renglones(dicho) if c["a"] / 1000 >= corte and (fin >= dura or c["b"] / 1000 < fin - 0.5)]
+                    listo, van = fin >= dura, lambda c: c["a"] / 1000 >= corte and (fin >= dura or c["b"] / 1000 < fin - 0.5) and palabras(_para_traducir(c))
+                    nuevas, textos = self._anotar(r, modelo, desde, so, leng, van) if len(so) > 16000 else ([], [])
                     corte = nuevas[-1]["b"] / 1000 - 0.2 if nuevas else corte
-                    hecho, de, listo = fin, leng if directo else "en", fin >= dura
-                    todas += self._texto_nuevo(nuevas, de, suyo, self._rapida(nuevas, de, suyo))
+                    hecho = fin
+                    todas += textos
                     self._guardar_texto(r, todas, listo)
                     self._poner(r, guardar=True, como="escrito", rapido=True, hasta=round(fin * 1000), listo=listo, paso="listo" if listo else "escribiendo")
+                    if r["avisar"]:
+                        r["avisar"](fin / dura, todas)
                     if not listo:
                         self._ceder(r, sin_perder=True)
         finally:
             parar.set()
             h.shutdown(wait=False, cancel_futures=True)
         srv.log(f"Subtítulo a tiempo: {r['vid']}: escrito escuchando ({leng}), {len(todas)} líneas en {(time.time() - t0) / 60:.1f} min")
+
+    def _anotar(self, r, modelo, desde, so, leng, van):
+        """Una parte del video, por escrito: (sus lineas, lo mismo con la forma de los subtitulos chinos y la traduccion rapida)."""
+        suyo, directo = r["idioma"], leng in ("en", "zh", r["idioma"])
+        en_ingles = lambda: [c for c in renglones(self._oir(modelo, [(desde, so)], leng, "translate")[0][1]) if van(c)]
+        if not directo and not r["propio"]:  # del resto, Whisper lo pasa al ingles
+            nuevas = en_ingles()
+            return nuevas, self._texto_nuevo(nuevas, "en", suyo, self._rapida(nuevas, "en", suyo))
+        nuevas = [c for c in renglones(self._oir(modelo, [(desde, so)], leng)[0][1]) if van(c)]
+        out = self._texto_nuevo(nuevas, leng, suyo, self._rapida(nuevas, leng, suyo))
+        if not directo:  # queda el original, y el ingles de Whisper sirve para la traduccion rapida
+            ingles = self.srv.assign(nuevas, en_ingles())
+            for c, en, t in zip(out, ingles, ingles if suyo == "en" else self.srv.mt_lines(ingles, "en", suyo)):
+                c.update({"en": en, "en_src": "zh" if en else "", suyo: t, suyo + "_src": "zh" if t else ""})
+        return nuevas, out
+
+    # ---- los videos de la app: ver propios.py
+    def propio(self, vid, path, habla, suyos=(), buscado=None, avisar=None):
+        """La ficha de un video de la app. suyos: [(idioma, .srt que esta al lado)]; buscado: (kind, id de Stremio) si es una pelicula o un
+        capitulo conocido. Si habia quedado escrito por la mitad, sigue desde ahi."""
+        idioma, bytes_ = self.srv.idioma(), os.path.getsize(path)
+        clave = hashlib.sha1(f"propio|{vid}|{idioma}".encode()).hexdigest()[:20]
+        with self._cond:
+            r = self._ficha(clave)
+            if not r or r["bytes"] != bytes_ or r["listo"] or r["como"] != "escrito":
+                r = self._nueva(clave, *(buscado or ("movie", "")), os.path.basename(path), bytes_, idioma)
+            r.update(propio=vid, habla=habla, avisar=avisar, suyos=[
+                {"url": DE_LA_PC + p, "lang": leng, "subtitleFileName": os.path.basename(p), "movieReleaseName": ""} for leng, p in suyos])
+            self._fichas[clave] = r
+        return r
 
     # ---- lo que se ve en la tele
     def _mostrar(self, r):

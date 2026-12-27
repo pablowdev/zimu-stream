@@ -1,5 +1,5 @@
 """
-Utilidades nativas de Windows (100% biblioteca estandar, sin paquetes extra) para Zimu Subtitler:
+Utilidades nativas de Windows (100% biblioteca estandar, sin paquetes extra) para Zimu Stream:
 - Icono en el area de notificaciones (system tray) al cerrar la ventana.
 - Inicio automatico con Windows (HKCU\\...\\Run con --minimized, sin permisos de administrador).
 - Modo 'Mantener PC despierta' (SetThreadExecutionState sin impedir que el monitor se apague).
@@ -15,13 +15,20 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Callable
 
+import instalado
+
+MENU_TEXTS = {
+    "es": ("Abrir Zimu Stream", "Configuración", "Abrir en el navegador", "Mantener PC despierta", "Salir por completo"),
+    "en": ("Open Zimu Stream", "Settings", "Open in the browser", "Keep PC awake", "Quit completely"),
+}
+
 IS_WINDOWS = os.name == "nt"
 
 RUN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE_NAME = "ChinoTV"
-TRAY_WINDOW_CLASS = "ChinoTVTrayWindowClass"
-RESTORE_MSG_NAME = "ChinoTV_Panel_Restore_v1"
-QUIT_MSG_NAME = "ChinoTV_Panel_Quit_v1"
+RUN_VALUE_NAME = "ZimuStream"
+TRAY_WINDOW_CLASS = "ZimuStreamTray"
+RESTORE_MSG_NAME = "ZimuStream_Restore"
+QUIT_MSG_NAME = "ZimuStream_Quit"
 
 # Constantes SetThreadExecutionState (mantiene la PC encendida pero deja apagar el monitor)
 ES_CONTINUOUS = 0x80000000
@@ -66,6 +73,7 @@ CMD_OPEN_PANEL = 1001
 CMD_OPEN_BROWSER = 1002
 CMD_TOGGLE_AWAKE = 1003
 CMD_QUIT_APP = 1004
+CMD_OPEN_SETTINGS = 1005
 
 
 # -------------------------------------------------------------------- inicio con Windows
@@ -158,7 +166,7 @@ class KeepAwakeController:
 
 # -------------------------------------------------------------------- mensajeria entre instancias
 def signal_existing_tray_instance(quit_app: bool = False, window_class: str = TRAY_WINDOW_CLASS) -> bool:
-    """Busca una instancia viva de Zimu Subtitler (incluso oculta en el tray) y le pide restaurar o salir."""
+    """Busca una instancia viva de Zimu Stream (incluso oculta en el tray) y le pide restaurar o salir."""
     if not IS_WINDOWS:
         return False
     try:
@@ -238,7 +246,9 @@ class WindowsTrayIcon:
         is_awake_fn: Callable[[], bool],
         on_quit: Callable[[], None],
         window_class: str = TRAY_WINDOW_CLASS,
+        on_open_settings: Callable[[], None] = lambda: None,
     ) -> None:
+        self.on_open_settings = on_open_settings
         self.icon_path = icon_path
         self.tooltip = tooltip[:127]
         self.on_open_panel = on_open_panel
@@ -262,7 +272,7 @@ class WindowsTrayIcon:
     def start(self) -> bool:
         if not IS_WINDOWS or self._started:
             return self._started
-        self._thread = threading.Thread(target=self._run_loop, name="ChinoTVTray", daemon=True)
+        self._thread = threading.Thread(target=self._run_loop, name="ZimuStreamTray", daemon=True)
         self._thread.start()
         self._ready.wait(timeout=4.0)
         return self._started
@@ -392,12 +402,14 @@ class WindowsTrayIcon:
             return
         try:
             awake_flags = MF_STRING | (MF_CHECKED if self.is_awake_fn() else 0)
-            user32.AppendMenuW(menu, MF_STRING, CMD_OPEN_PANEL, "Abrir panel de Zimu Subtitler")
-            user32.AppendMenuW(menu, MF_STRING, CMD_OPEN_BROWSER, "Abrir Zimu Subtitler en el navegador")
+            open_app, settings, browser, awake, quit_app = MENU_TEXTS[instalado.language()]
+            user32.AppendMenuW(menu, MF_STRING, CMD_OPEN_PANEL, open_app)
+            user32.AppendMenuW(menu, MF_STRING, CMD_OPEN_SETTINGS, settings)
+            user32.AppendMenuW(menu, MF_STRING, CMD_OPEN_BROWSER, browser)
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-            user32.AppendMenuW(menu, awake_flags, CMD_TOGGLE_AWAKE, "Mantener PC despierta")
+            user32.AppendMenuW(menu, awake_flags, CMD_TOGGLE_AWAKE, awake)
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-            user32.AppendMenuW(menu, MF_STRING, CMD_QUIT_APP, "Salir por completo")
+            user32.AppendMenuW(menu, MF_STRING, CMD_QUIT_APP, quit_app)
             user32.SetMenuDefaultItem(menu, CMD_OPEN_PANEL, 0)
 
             pt = wintypes.POINT()
@@ -469,6 +481,8 @@ class WindowsTrayIcon:
                 cmd = wparam & 0xFFFF
                 if cmd == CMD_OPEN_PANEL:
                     self.on_open_panel()
+                elif cmd == CMD_OPEN_SETTINGS:
+                    self.on_open_settings()
                 elif cmd == CMD_OPEN_BROWSER:
                     self.on_open_browser()
                 elif cmd == CMD_TOGGLE_AWAKE:
@@ -507,7 +521,7 @@ class WindowsTrayIcon:
         hwnd = user32.CreateWindowExW(
             0,
             self.window_class,
-            "Zimu Subtitler Tray",
+            "Zimu Stream Tray",
             0,
             0,
             0,

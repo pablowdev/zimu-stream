@@ -1,26 +1,41 @@
-# Zimu Subtitler · 中文 · Pinyin · Español / English
+# Zimu Stream
 
-Aprendé chino mandarín simplificado mirando cualquier video de YouTube, películas o series con **subtítulos triples** (`中文` + pinyin con colores por tono + Español o Inglés), diccionario HSK al tocar y tarjetas para Anki.
+![Zimu Stream](https://zimu.stream/img/portada-en.jpg)
 
-- **Sitio web:** https://pablowdev.github.io/chino-tv/
-- **Descargar para Windows 10/11 (gratis):** https://github.com/pablowdev/chino-tv/releases/latest/download/Zimu-Subtitler-Setup.exe
-- **Descargar para Android (gratis):** https://github.com/pablowdev/chino-tv/releases/latest/download/Zimu-Subtitler.apk
+**YouTube, Bilibili and your own movies, always with subtitles.** · [En español](#en-español)
 
-## Qué incluye
-- **Subtítulos triples sincronizados:** chino simplificado, pinyin con colores por tono y traducción en Español o Inglés (interfaz completa en `ES | EN`), debajo o sobre el video, con 4 niveles de dificultad.
-- **Traducción con inteligencia artificial en tu PC:** cuando no hay subtítulos hechos por personas, los traduce teniendo en cuenta toda la conversación. Es gratis y no manda nada a internet. Se baja sola la primera vez (de 1,3 a 5,4 GB, según tu PC).
-- **Videos de YouTube en HD:** pegá cualquier enlace desde tu celular o PC; si no trae subtítulos en chino, los genera automáticamente a partir del audio.
-- **Diccionario HSK y tarjetas Anki:** tocá cualquier frase para ver cada palabra con su nivel HSK, repasá tarjetas directo en la app o exportalas a Anki (`.apkg`).
-- **Acceso desde tu celular y TV:** escaneá el código QR desde tu celular (protegido con tu clave personal) o conectá Stremio en tu TV.
+Paste a link or open a video from your PC. Zimu Stream adds English or Spanish subtitles to it, and you can watch it on your PC, your phone or your TV. It's free and you don't need an account.
 
-## Instalación en Windows
-1. Descargá y abrí **`Zimu-Subtitler-Setup.exe`**.
-2. Tocá **«Instalar Zimu Subtitler»** y esperá a que termine.
-3. Abrí **`Zimu Subtitler`** desde tu Escritorio y escaneá el código QR desde tu celular.
+**[Website](https://zimu.stream/en/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Android](https://zimu.stream/android)** · **Android TV:** open the “Downloader” app on your TV and type `zimu.stream/tv`
 
-## Créditos y licencias
-- Vocabulario HSK: `complete-hsk-vocabulary` (licencia MIT).
-- Pinyin y segmentación: `pypinyin`, `jieba`, `opencc`, `zhconv`.
-- Transcripción: `faster-whisper`.
-- Traducción con IA: `Index-Translate-9B` o `Hy-MT3-1.8B`, según la PC (licencia Apache 2.0), con `llama.cpp` (licencia MIT).
-- Traducción básica: Argos Translate (`ctranslate2` + `sentencepiece`).
+- **Online videos and your own files:** YouTube, Bilibili, TikTok and 20 more sites, or any video on your PC.
+- **Subtitles that sort themselves out:** it uses the ones that exist, syncs them if they're off, translates them with AI, or writes them from scratch by listening to the video. Everything runs on your PC.
+- **In Stremio too:** its addon does the same for any movie or series, with or without RealDebrid.
+- **For learning Chinese:** simplified Chinese, pinyin with a color for each tone, and English or Spanish, all at once. Tap a word to see its meaning and HSK level, and review it with flashcards, in the app or in Anki.
+
+## En español
+
+![Zimu Stream](https://zimu.stream/img/portada-es.jpg)
+
+**YouTube, Bilibili y tus películas, siempre con subtítulos.**
+
+Pegá un link o abrí un video de tu PC. Zimu Stream le pone subtítulos en español o en inglés, y lo mirás en la PC, el celular o la tele. Es gratis y no hace falta crear una cuenta.
+
+**[Página](https://zimu.stream/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Android](https://zimu.stream/android)** · **Android TV:** en la tele, abrí la app «Downloader» y escribí `zimu.stream/tv`
+
+- **Videos de internet y tus propios archivos:** YouTube, Bilibili, TikTok y 20 sitios más, o cualquier video de tu PC.
+- **Subtítulos que se arreglan solos:** usa los que ya existen, los acomoda si van corridos, los traduce con inteligencia artificial o los escribe desde cero escuchando el video. Todo en tu PC.
+- **También en Stremio:** su addon hace lo mismo con cualquier película o serie, con o sin RealDebrid.
+- **Para aprender chino:** chino simplificado, pinyin con un color para cada tono y español o inglés, los tres a la vez. Tocás una palabra y ves qué significa y su nivel de HSK, y la repasás con tarjetas, en la app o en Anki.
+
+## Instalación en Windows / Installing on Windows
+
+1. Descargá y abrí **`Zimu-Stream-Setup.exe`** y tocá **«Instalar Zimu Stream»**. / Download and open it, then click **Install Zimu Stream**.
+2. Abrí **Zimu Stream** desde el Escritorio. / Open **Zimu Stream** from your Desktop.
+
+## Créditos y licencias / Credits
+
+- Videos: `yt-dlp`, `ffmpeg`.
+- Transcripción / Transcription: `faster-whisper`.
+- Traducción / Translation: `Index-Translate-9B` o `Hy-MT3-1.8B` (Apache 2.0) con `llama.cpp` (MIT); Argos Translate (`ctranslate2`, `sentencepiece`).
+- Chino / Chinese: `complete-hsk-vocabulary` (MIT), `pypinyin`, `jieba`, `opencc`, `zhconv`.

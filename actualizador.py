@@ -1,9 +1,11 @@
 """
-Actualizacion automatica de Zimu Subtitler en Windows.
+Actualizacion automatica de Zimu Stream en Windows.
 
 La ventana mira cada tanto cual es la ultima version publicada, la baja y comprueba que sea autentica. Cuando nadie la esta
 usando se cierra y deja trabajando una copia de este archivo, que cambia los programas y la vuelve a abrir. Si la version
 nueva no arranca, pone de vuelta la anterior. No toca config.json ni los videos.
+
+Del mismo modo le cambia el nombre a la carpeta del programa en las PC que lo instalaron cuando se llamaba de otra manera.
 
 Cada version va firmada con una clave que no esta en GitHub: con entrar a esa cuenta no alcanza para mandarle un programa a
 las PC de los demas. Las versiones las arma instalador/publicar_version.py.
@@ -21,13 +23,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 from ctypes import wintypes
 from pathlib import Path
 
-SITE_URL = "https://pablowdev.github.io/chino-tv/"  # la pagina de descarga. Si cambia, test_distribucion dice donde mas esta
-MANIFEST_URL = "https://github.com/pablowdev/chino-tv/releases/latest/download/version.json"
+SITE_URL = "https://zimu.stream/"  # la pagina de descarga. Si cambia, test_distribucion dice donde mas esta
+MANIFEST_URL = "https://github.com/pablowdev/zimu-stream/releases/latest/download/version.json"
 PUBLIC_KEY = int(  # RSA de 3072 bits, exponente 65537
     "B8D5D1CFEF0FCE24F873808069E014C01BD102D37E009F6C48658493A94A0132D00D94BDE6647185C0CD417B7EDB61FC"
     "00B63E63B90B2BA932FC467066852A31C7392B5EE122CFDC97E55CFC867E694D080A8FDE0C9B68F41BF7E64545467557"
@@ -43,8 +46,9 @@ NEVER_TOUCH = {"config.json", "LEEME-PRIMERO.txt"}  # lo mismo que saltea el ins
 MAX_TRIES = 2
 RETRY_WAIT_S = 6 * 3600  # entre un intento que fallo y el siguiente
 START_WAIT_S = 180  # con la PC recien prendida el servidor puede tardar en contestar
+MOVE_RETRY_S = 24 * 3600  # si la carpeta del programa estaba en uso y no se le pudo cambiar el nombre
 CLOSED_WAIT_S = 20  # si la que se abrio se cerro enseguida: puede que el usuario haya abierto otra justo antes
-REG_UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ChinoTV"
+REG_UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZimuStream"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -77,7 +81,7 @@ def read_manifest(raw: bytes) -> dict:
     envelope = json.loads(raw)
     data = envelope["datos"].encode("utf-8")
     if not signature_ok(data, base64.b64decode(envelope["firma"])):
-        raise ValueError("la firma de la version publicada no es la de Zimu Subtitler")
+        raise ValueError("la firma de la version publicada no es la de Zimu Stream")
     return json.loads(data)
 
 
@@ -128,7 +132,7 @@ def _gave_up(work: Path, version: str) -> bool:
 def _download(url: str, limit: int, sha256: str = "") -> bytes:
     import requests  # noqa: PLC0415  (trae sus propios certificados: los de Windows pueden faltar en una PC nueva)
 
-    with requests.get(url, headers={"User-Agent": "ChinoTV"}, timeout=30, stream=True) as r:
+    with requests.get(url, headers={"User-Agent": "ZimuStream"}, timeout=30, stream=True) as r:
         r.raise_for_status()
         data = bytearray()
         for chunk in r.iter_content(65536):
@@ -147,7 +151,7 @@ def unpack(package: Path, target: Path, version: str) -> None:
     root = target.resolve()
     with zipfile.ZipFile(package) as z:
         for item in z.infolist():
-            name = item.filename.replace("\\", "/").removeprefix("Chino-TV/")
+            name = item.filename.replace("\\", "/")
             if not name or name.endswith("/") or name in NEVER_TOUCH:
                 continue
             dest = (root / name).resolve()
@@ -255,19 +259,36 @@ def close_programs(folder: Path) -> None:
 
 
 # ------------------------------------------------------------------ cambiar los programas
-def launch(folder: Path, work: Path, minimized: bool) -> bool:
-    """Deja trabajando al que cambia los programas. Quien llama tiene que cerrarse enseguida si devuelve True."""
-    started = work / "aplicando.txt"
+def new_home(folder: Path, work: Path) -> Path | None:
+    """La carpeta con el nombre de ahora, si esta instalacion todavia esta en la de antes. Si no se pudo cambiar, se prueba otro dia."""
+    import instalado  # noqa: PLC0415  (el ayudante trabaja solo, sin los demas archivos)
+
+    target, tried = folder.with_name(instalado.ID), work / "mudanza.txt"
+    if folder.name != instalado.OLD_ID or not instalado.is_installed(folder) or target.exists():
+        return None
+    return None if tried.is_file() and time.time() - tried.stat().st_mtime < MOVE_RETRY_S else target
+
+
+def launch(folder: Path, work: Path, minimized: bool, target: Path | None = None) -> bool:
+    """Deja trabajando al que cambia los programas o, con `target`, el nombre de la carpeta. Quien llama tiene que cerrarse enseguida
+    si devuelve True."""
+    python, place, more = sys.executable, work, ["--minimized"] if minimized else []
     try:
+        if target:  # con otro Python y desde otro lado: lo que esta adentro de la carpeta no deja cambiarle el nombre
+            work.mkdir(parents=True, exist_ok=True)
+            (work / "mudanza.txt").write_text(time.strftime("%Y-%m-%d %H:%M"), encoding="utf-8")
+            python, place = getattr(sys, "_base_executable", sys.executable), Path(tempfile.mkdtemp(prefix="zimu-"))
+            more += ["--move-to", str(target)]
+        started = place / "aplicando.txt"
         started.unlink(missing_ok=True)
-        script = work / "aplicar.py"
+        script = place / "aplicar.py"
         shutil.copyfile(__file__, script)
-        cmd = [sys.executable, "-I", str(script), "--folder", str(folder), "--work", str(work), "--pid", str(os.getpid())]
-        proc = subprocess.Popen(cmd + (["--minimized"] if minimized else []), cwd=str(work), creationflags=NO_WINDOW, close_fds=True)
+        cmd = [python, "-I", str(script), "--folder", str(folder), "--work", str(place), "--pid", str(os.getpid())]
+        proc = subprocess.Popen(cmd + more, cwd=str(place), creationflags=NO_WINDOW, close_fds=True)
     except OSError as exc:
         note(work, f"no pude empezar: {exc}")
         return False
-    for _ in range(100):  # recien cuando se sabe que arranco: si no, se cerraria Zimu Subtitler y nadie lo volveria a abrir
+    for _ in range(100):  # recien cuando se sabe que arranco: si no, se cerraria Zimu Stream y nadie lo volveria a abrir
         if started.is_file():
             return True
         if proc.poll() is not None:
@@ -348,7 +369,7 @@ def _set_windows_version(folder: Path, version: str) -> None:
 
 
 def apply(folder: Path, work: Path, pid: int, minimized: bool) -> bool:
-    """Lo que hace el ayudante con la ventana ya cerrada. Pase lo que pase, al final Zimu Subtitler queda abierto."""
+    """Lo que hace el ayudante con la ventana ya cerrada. Pase lo que pase, al final Zimu Stream queda abierto."""
     version = ready_version(folder, work)
     if not version:
         return False
@@ -394,13 +415,45 @@ def apply(folder: Path, work: Path, pid: int, minimized: bool) -> bool:
     return True
 
 
+CATCH_UP = "import panel_control as p; p.instalado.catch_up(p.HERE, p.actualizador.installed_version(p.HERE))"
+
+
+def move(folder: Path, target: Path, work: Path, pid: int, minimized: bool) -> bool:
+    """Le cambia el nombre a la carpeta del programa, con la ventana ya cerrada. Si algo la esta usando o desde ahi no anda, queda como
+    estaba. Pase lo que pase, al final Zimu Stream queda abierto."""
+    (work / "aplicando.txt").write_text(str(pid), encoding="utf-8")
+    if not _wait_exit(pid, 40):
+        return False
+    close_programs(folder)
+    where, why = folder, ""
+    try:
+        _rename(folder, target)
+        where = target
+        subprocess.run([str(target / "venv" / "Scripts" / "python.exe"), "-c", CATCH_UP], cwd=str(target), check=True, timeout=120,
+                       capture_output=True, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as exc:
+        why = str(exc)
+        if where == target:
+            try:
+                _rename(target, folder)
+                where = folder
+            except OSError as other:
+                why += f" / {other}"
+    note(where / "actualizacion", f"la carpeta ahora es {where.name}" if not why else f"la carpeta sigue siendo {where.name}: {why}")
+    _open_panel(where, minimized)
+    return where == target
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--pid", type=int, required=True)
     parser.add_argument("--minimized", action="store_true")
+    parser.add_argument("--move-to", type=Path)
     args = parser.parse_args(argv)
+    if args.move_to:
+        return 0 if move(args.folder, args.move_to, args.work, args.pid, args.minimized) else 1
     return 0 if apply(args.folder, args.work, args.pid, args.minimized) else 1
 
 

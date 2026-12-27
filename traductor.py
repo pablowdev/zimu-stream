@@ -1,5 +1,5 @@
 """
-El traductor con inteligencia artificial de Zimu Subtitler.
+El traductor con inteligencia artificial de Zimu Stream.
 
 Traduce los subtitulos en la propia PC: es gratis, no pide cuenta y el texto no sale a internet. Este archivo se ocupa de:
   - elegir el modelo que puede correr en esta PC y bajarlo solo, una vez (si se corta, sigue donde quedo);
@@ -126,7 +126,7 @@ def con_bateria():
 
 
 def _atar(proc):
-    """Que el motor se cierre si se cierra Zimu Subtitler, aunque sea de golpe: suelto dejaria ocupada la placa de video."""
+    """Que el motor se cierre si se cierra Zimu Stream, aunque sea de golpe: suelto dejaria ocupada la placa de video."""
     class Basico(ctypes.Structure):
         _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("limites", ctypes.c_uint32), ("c", ctypes.c_size_t), ("d", ctypes.c_size_t),
                     ("e", ctypes.c_uint32), ("f", ctypes.c_size_t), ("g", ctypes.c_uint32), ("h", ctypes.c_uint32)]

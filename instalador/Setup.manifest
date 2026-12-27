@@ -3,10 +3,10 @@
   <assemblyIdentity
     version="2.8.2.0"
     processorArchitecture="*"
-    name="ChinoTV.Setup"
+    name="ZimuStream.Setup"
     type="win32"
   />
-  <description>Zimu Subtitler Installer</description>
+  <description>Zimu Stream Installer</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

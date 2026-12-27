@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f17">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Zimu Subtitler · Aprender mandarín mirando videos</title>
+  <title>Zimu Stream</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="android.css">
 </head>
@@ -13,9 +13,9 @@
   <header class="topbar" id="appTopbar">
     <div class="topbar-inner">
       <button type="button" class="brand" id="brandBtn" data-i18n-title="brandTitle">
-        <span class="brand-mark">中</span>
+        <img class="brand-mark" src="logo.svg" alt="">
         <span class="brand-text">
-          <strong>Zimu Subtitler</strong>
+          <strong>Zimu Stream</strong>
           <small id="brandTagline">中文 · Pinyin · Español</small>
         </span>
       </button>
@@ -26,7 +26,7 @@
           <button type="button" class="seg-btn active" data-ui-lang="es">ES</button>
           <button type="button" class="seg-btn" data-ui-lang="en">EN</button>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="openSettingsBtn" aria-label="Configuración">⚙️</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="openSettingsBtn" data-i18n-title="settingsTitle" aria-label="Cuenta y sincronización">⚙️</button>
       </div>
     </div>
   </header>
@@ -45,28 +45,25 @@
 
       <div class="hero-card">
         <div class="hero-head">
-          <div>
-            <h1 data-i18n="heroTitle">Tu biblioteca de chino</h1>
-            <p class="muted" data-i18n="heroDesc">Pegá cualquier enlace de YouTube o Bilibili para verlo con los 3 subtítulos, diccionario HSK y tarjetas.</p>
-          </div>
-          <div class="tone-legend" aria-label="Tone colors">
-            <span class="t1" data-i18n="tone1">1º</span>
-            <span class="t2" data-i18n="tone2">2º</span>
-            <span class="t3" data-i18n="tone3">3º</span>
-            <span class="t4" data-i18n="tone4">4º</span>
-            <span class="t5" data-i18n="tone5">neutro</span>
-          </div>
+          <h1 data-i18n="heroTitle">¿Qué querés mirar?</h1>
+          <p class="muted" data-i18n="heroDesc">Pegá el link de un video y miralo con subtítulos.</p>
         </div>
 
         <form id="addForm" class="add-form">
           <div class="add-input-wrap">
-            <input id="urlInput" type="url" data-i18n-placeholder="urlPlaceholder" placeholder="Pegá un enlace de YouTube o Bilibili acá..." autocomplete="off" spellcheck="false">
+            <input id="urlInput" type="text" inputmode="url" data-i18n-placeholder="urlPlaceholder" placeholder="Pegá el link de un video..." autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-subtle btn-sm" id="pasteBtn" data-i18n="paste">Pegar</button>
           </div>
           <div class="add-controls">
             <button type="submit" class="btn btn-primary grow" id="addSubmitBtn" data-i18n="addVideo">+ Agregar video</button>
           </div>
         </form>
+
+        <div id="copiedBox" class="copied-box" style="display:none;">
+          <span id="copiedText"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="copiedAddBtn" data-i18n="copiedAdd">Agregar</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="copiedCloseBtn" data-i18n-title="copiedClose">✕</button>
+        </div>
 
         <!-- Progreso de extraccion y traduccion local en el telefono -->
         <div id="extractCard" class="extract-box" style="display:none;">
@@ -97,6 +94,11 @@
         <div class="muted small" id="dlActiveMeta" style="margin-top:6px;"></div>
         <div class="progress-track"><div class="progress-fill" id="dlProgressFill"></div></div>
       </div>
+
+      <section id="continueRow" class="continue" style="display:none;">
+        <h2 data-i18n="continueTitle">Seguir viendo</h2>
+        <div id="continueList" class="continue-list"></div>
+      </section>
 
       <!-- Barra de busqueda y filtros -->
       <div class="lib-toolbar">
@@ -147,6 +149,7 @@
               <div class="sub-py" id="ovPy"></div>
               <div class="sub-es" id="ovEs"></div>
             </div>
+            <div class="video-empty-state" id="videoMissingState" style="display:none;"><p></p></div>
             <div class="video-empty-state" id="ytEmbedFallback" style="display:none;">
               <p id="ytEmbedFallbackMsg" data-i18n="ytEmbedBlocked">El autor no permite reproducir este video incrustado.</p>
               <div class="row-gap" style="justify-content:center; margin-top:10px; flex-wrap:wrap;">
@@ -172,10 +175,15 @@
               </select>
               <button type="button" class="btn btn-subtle btn-xs" id="fontDownBtn">A-</button>
               <button type="button" class="btn btn-subtle btn-xs" id="fontUpBtn">A+</button>
-              <button type="button" class="btn btn-subtle btn-xs active-toggle" id="toggleColorsBtn" data-i18n="colorsBtn">Colores</button>
+              <button type="button" class="btn btn-subtle btn-xs active-toggle solo-chino" id="toggleColorsBtn" data-i18n="colorsBtn">Colores</button>
               <button type="button" class="btn btn-subtle btn-xs" id="overlayPosBtn" data-i18n-title="posBtnTitle">⬇ Abajo</button>
               <button type="button" class="btn btn-subtle btn-xs" id="fullscreenBtn" data-i18n-title="fullscreenTitle">⛶ <span data-i18n="fullscreenShort">Completa</span></button>
             </div>
+          </div>
+
+          <div class="resume-note" id="resumeNote" style="display:none;">
+            <span id="resumeText"></span>
+            <button type="button" class="btn-link" id="startOverBtn" data-i18n="startOver">Ver desde el principio</button>
           </div>
 
           <!-- Escenario de subtitulos triples -->
@@ -187,7 +195,7 @@
                   <button type="button" class="seg-btn active" data-sub-lang="es">ES</button>
                   <button type="button" class="seg-btn" data-sub-lang="en">EN</button>
                 </div>
-                <button type="button" class="btn-link tiny" id="inspectCurrentBtn" data-i18n="inspectWords">🔍 Ver palabras</button>
+                <button type="button" class="btn-link tiny solo-chino" id="inspectCurrentBtn" data-i18n="inspectWords">🔍 Ver palabras</button>
               </div>
             </div>
             <div id="stageLines" class="sub-stage-lines">
@@ -208,11 +216,16 @@
 
           <!-- Controles de estudio -->
           <div class="controls-card">
-            <div class="mode-bar" id="modeBar" role="group" aria-label="Difficulty mode">
+            <div class="mode-bar solo-chino" id="modeBar" role="group" aria-label="Difficulty mode">
               <button type="button" class="mode-btn active" data-mode="completo" data-i18n="modeFull">Completo</button>
               <button type="button" class="mode-btn" data-mode="pinyin" data-i18n="modeNoTrans">Sin traducción</button>
               <button type="button" class="mode-btn" data-mode="espanol" data-i18n="modeNoPinyin">Sin pinyin</button>
               <button type="button" class="mode-btn" data-mode="hanzi" data-i18n="modeHanzi">Solo chino</button>
+            </div>
+            <div class="mode-bar" id="foreignModeBar" role="group" aria-label="Subtitle mode">
+              <button type="button" class="mode-btn active" data-foreign-mode="trad" data-i18n="modeTrans">Solo traducción</button>
+              <button type="button" class="mode-btn" data-foreign-mode="ambos" data-i18n="modeBoth">Original y traducción</button>
+              <button type="button" class="mode-btn" data-foreign-mode="original" data-i18n="modeOriginal">Solo original</button>
             </div>
 
             <div class="playback-bar">
@@ -229,7 +242,7 @@
         <aside class="study-side">
           <div class="side-tabs">
             <button type="button" class="side-tab active" data-tab="transcript" data-i18n="tabTranscript">📝 Guion</button>
-            <button type="button" class="side-tab" data-tab="vocab"><span data-i18n="tabVocab">🃏 Tarjetas HSK</span> <span class="tab-count" id="vocabTabCount"></span></button>
+            <button type="button" class="side-tab solo-chino" data-tab="vocab"><span data-i18n="tabVocab">🃏 Tarjetas HSK</span> <span class="tab-count" id="vocabTabCount"></span></button>
           </div>
 
           <div id="transcriptTab" class="side-pane">
@@ -321,7 +334,7 @@
           <div class="section-mini-title" style="margin:0;" data-i18n="pcSecTitle">Sincronizar con tu PC (opcional)</div>
           <span id="pcConnPill" class="pill pill-muted">...</span>
         </div>
-        <p class="muted small" style="margin:0 0 12px;" data-i18n="pcSecDesc">Abrí Zimu Subtitler en tu PC y escaneá el código QR. Quedan vinculados al instante sin escribir claves.</p>
+        <p class="muted small" style="margin:0 0 12px;" data-i18n="pcSecDesc">Abrí Zimu Stream en tu PC y escaneá el código QR. Quedan vinculados al instante sin escribir claves.</p>
 
         <button type="button" class="btn btn-primary btn-block" id="scanQrBtn" data-i18n="scanQrBtn">📷 Escanear código QR de tu PC</button>
 
@@ -346,6 +359,9 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="offline.js"></script>
+  <script src="enlaces.js"></script>
+  <script src="formatos.js"></script>
+  <script src="vistos.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

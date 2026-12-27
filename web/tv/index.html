@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Zimu Stream</title>
+  <link rel="stylesheet" href="tv.css?v=3">
+</head>
+<body>
+  <!-- Los videos -->
+  <main id="biblioteca">
+    <header>
+      <h1><img src="../app/logo.svg" alt=""><span>Zimu <b>Stream</b></span></h1>
+      <div class="botones" id="botones"></div>
+    </header>
+    <div class="ventana"><div id="filas"></div></div>
+  </main>
+
+  <!-- Un video, con los subtitulos arriba -->
+  <section id="reproductor" hidden>
+    <video id="video" playsinline hidden></video>
+    <div id="arriba"><span id="titulo"></span></div>
+    <div id="centro"></div>
+    <div id="abajo">
+      <div id="palabra" hidden>
+        <div class="hanzi" lang="zh-Hans"></div>
+        <div class="datos"><p class="py"></p><p class="que"></p></div>
+      </div>
+      <div id="subtitulos">
+        <p id="zh" lang="zh-Hans"></p>
+        <p id="py"></p>
+        <p id="tr"></p>
+      </div>
+      <div id="barra">
+        <span id="va">0:00</span>
+        <div class="riel"><div id="lleno"></div></div>
+        <span id="total">0:00</span>
+      </div>
+      <p id="teclas"></p>
+    </div>
+    <div id="opciones" hidden></div>
+  </section>
+
+  <!-- Avisos y agregar un video -->
+  <div id="cuadro" hidden></div>
+  <div id="aviso" role="status" hidden></div>
+  <script src="../app/vistos.js?v=25"></script>
+  <script src="tv.js?v=4"></script>
+</body>
+</html>

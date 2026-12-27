@@ -8,8 +8,10 @@ realdebrid.json
 cache/
 anki/
 youtube/videos/
+youtube/copias/
 youtube/miniaturas/
 youtube/videos.json
+youtube/vistos.json
 venv/
 models/
 herramientas/

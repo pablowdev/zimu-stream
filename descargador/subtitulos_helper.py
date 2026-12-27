@@ -239,7 +239,11 @@ def ensure_requested_subtitles(
     want_zh: bool,
     log_cb: LogFn | None = None,
 ) -> list[str]:
-    """Ensure .es.srt, .en.srt, and .zh-Hans.srt exist inside video_dir using local offline models."""
+    """Si el video trae subtitulos en chino, los deja en simplificado y completa el español y el inglés con los traductores locales.
+
+    Si no trae chino no se inventa nada: traducido de otro idioma daría frases que nadie dice. Los que trajo quedan como vinieron,
+    y Zimu Stream despues escucha el video.
+    """
     if not video_dir.is_dir():
         return []
 
@@ -273,31 +277,24 @@ def ensure_requested_subtitles(
         zh_hans_match = None
     zh_hant_match = find_match(("zh-tw", "zh-hant", "zh-hk"))
 
+    if zh_hans_match is None and zh_hant_match is None:
+        return [p.name for p in srt_files]
+
     cleanup_candidates: list[Path] = []
 
-    # 1. Simplified Chinese (instant offline conversion from zh-TW/zh-Hant if available)
+    # 1. Simplified Chinese (instant offline conversion from zh-TW/zh-Hant)
     if want_zh and zh_hans_match is None:
         dst_zh = video_dir / f"{video_stem}.zh-Hans.srt"
-        if zh_hant_match is not None:
+        if log_cb:
+            log_cb("[Subtítulos] Convirtiendo chino tradicional -> chino simplificado (local)...")
+        try:
+            if convert_srt_to_zh_hans(zh_hant_match[1], dst_zh):
+                zh_hans_match = ("zh-Hans", dst_zh)
+                by_lang["zh-Hans"] = dst_zh
+                cleanup_candidates.append(zh_hant_match[1])
+        except Exception as exc:
             if log_cb:
-                log_cb("[Subtítulos] Convirtiendo chino tradicional -> chino simplificado (local)...")
-            try:
-                if convert_srt_to_zh_hans(zh_hant_match[1], dst_zh):
-                    zh_hans_match = ("zh-Hans", dst_zh)
-                    by_lang["zh-Hans"] = dst_zh
-                    cleanup_candidates.append(zh_hant_match[1])
-            except Exception as exc:
-                if log_cb:
-                    log_cb(f"[Subtítulos] Error convirtiendo a chino simplificado: {exc}")
-        else:
-            src_pair = en_match or es_match or (_lang_from_srt(srt_files[0], video_stem), srt_files[0])
-            try:
-                if translate_srt(src_pair[1], dst_zh, src_pair[0], "zh", "Chino simplificado", log_cb):
-                    zh_hans_match = ("zh-Hans", dst_zh)
-                    by_lang["zh-Hans"] = dst_zh
-            except Exception as exc:
-                if log_cb:
-                    log_cb(f"[Subtítulos] Error traduciendo a chino simplificado: {exc}")
+                log_cb(f"[Subtítulos] Error convirtiendo a chino simplificado: {exc}")
 
     # 2. English (generate English BEFORE Spanish when source is Chinese, so Spanish can translate directly from English without doing zh->en twice!)
     if want_en and en_match is None:

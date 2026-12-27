@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Zimu Subtitler</string>
+    <string name="app_name">Zimu Stream</string>
     <string name="yt_login_title">Conectar cuenta de YouTube</string>
+    <string name="tv_first_title">Conectá esta tele con tu PC</string>
+    <string name="tv_first_text">Abrí Zimu Stream en tu PC, en la misma red que la tele.\nVa a aparecer «%1$s»: tocá Conectar.\n\n¿Todavía no lo tenés en la PC? Bajalo gratis de zimu.stream</string>
+    <string name="tv_number_title">¿Tu PC muestra este mismo número?</string>
+    <string name="tv_number_text">Si es el mismo, tocá Conectar en Zimu Stream de tu PC (%1$s).</string>
+    <string name="tv_searching">Buscando tu PC (%1$s)…</string>
+    <string name="tv_not_found">Fijate que esté prendida, con Zimu Stream abierto\ny en la misma red que la tele.</string>
+    <string name="tv_opening">Abriendo…</string>
+    <string name="tv_other_pc">Conectar con otra PC</string>
+    <string name="tv_address">Dirección de esta tele: %1$s</string>
 </resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zimu Stream</string>
+    <string name="yt_login_title">Connect your YouTube account</string>
+    <string name="tv_first_title">Connect this TV to your PC</string>
+    <string name="tv_first_text">Open Zimu Stream on your PC, on the same network as the TV.\n“%1$s” will show up: click Connect.\n\nDon\'t have it on your PC yet? Get it free at zimu.stream</string>
+    <string name="tv_number_title">Does your PC show this same number?</string>
+    <string name="tv_number_text">If it matches, click Connect in Zimu Stream on your PC (%1$s).</string>
+    <string name="tv_searching">Looking for your PC (%1$s)…</string>
+    <string name="tv_not_found">Make sure it is on, with Zimu Stream open\nand on the same network as the TV.</string>
+    <string name="tv_opening">Opening…</string>
+    <string name="tv_other_pc">Connect to another PC</string>
+    <string name="tv_address">Address of this TV: %1$s</string>
+</resources>

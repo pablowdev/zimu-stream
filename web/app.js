@@ -3,22 +3,21 @@
 
   const I18N = {
     es: {
-      docTitle: "Zimu Subtitler · Aprender mandarín mirando videos",
+      tagline: "Tus videos, con subtítulos",
       brandTitle: "Volver al inicio",
-      taglineEs: "中文 · Pinyin · Español",
-      taglineEn: "中文 · Pinyin · English",
-      tvBtnFull: "Tele / Stremio",
-      dlReady: "● Descargador HD listo",
-      dlReadyShort: "● HD",
-      dlReadyTitle: "El descargador local está conectado: los enlaces de YouTube bajan en HD con tus subtítulos.",
       dlAddonOnly: "● Modo básico",
       dlAddonOnlyShort: "● Básico",
-      dlAddonOnlyTitle: "El descargador HD está apagado. Prendelo desde Zimu Subtitler en tu PC.",
-      offline: "Sin conexión",
-      heroTitle: "Tu biblioteca de chino",
-      heroDesc: "Pegá un enlace de YouTube o Bilibili para bajarlo con los 3 subtítulos, o mirá tus videos acá mismo y en Stremio.",
-      tone1: "1º", tone2: "2º", tone3: "3º", tone4: "4º", tone5: "neutro",
-      urlPlaceholder: "Pegá un enlace de YouTube o Bilibili acá...",
+      dlAddonOnlyTitle: "Las descargas en alta calidad están apagadas. Se prenden en Configuración > Videos, en Zimu Stream de tu PC.",
+      heroTitle: "¿Qué querés mirar?",
+      heroDesc: "Pegá el link de un video y miralo con subtítulos.",
+      addLocal: "📁 Agregar un video de esta PC",
+      urlPlaceholder: "Pegá el link de un video...",
+      sitesSummary: (a, n) => `Sirven ${a} y ${n} sitios más`,
+      copiedOne: (s) => `Copiaste un link de ${s}`,
+      copiedMany: (n) => `Copiaste ${n} links`,
+      copiedAdd: "Agregar",
+      copiedClose: "No agregar",
+      alreadyThere: "Ese video ya está en tu biblioteca.",
       paste: "Pegar",
       q1080: "1080p HD (Recomendado)",
       q720: "720p (más liviano)",
@@ -41,11 +40,16 @@
       queueTitle: "En cola para descargar",
       remove: "Quitar",
       yourVideos: "Tus videos",
+      continueTitle: "Seguir viendo",
+      timeLeft: (x) => `${x === "1 min" ? "Falta" : "Faltan"} ${x}`,
+      forgetTip: "Sacar de «Seguir viendo»",
+      resumedAt: (x) => `Seguís desde ${x}`,
+      startOver: "Ver desde el principio",
       filterAll: "Todos",
       filterReady: "Listos",
       filterWorking: "En proceso",
       searchPlaceholder: "Buscar por título o canal...",
-      emptyNoVideos: "Todavía no hay videos. Pegá un enlace de YouTube o Bilibili arriba para empezar.",
+      emptyNoVideos: "Todavía no hay videos. Pegá el link de uno arriba para empezar.",
       emptyNoMatch: "No encontré videos con ese filtro.",
       statusReady: "✓ Listo",
       statusError: "Error",
@@ -54,7 +58,7 @@
       cardsBtn: "🃏 Tarjetas",
       dlTooltip: "Descargar MP4, SRT o Anki",
       delTooltip: "Quitar de la lista (no borra archivos de tu carpeta)",
-      confirmDelete: "¿Quitar este video de la lista? El archivo en tu PC no se borra.",
+      confirmDelete: "¿Quito este video de la lista? Si es un archivo tuyo, no se borra de tu PC.",
       deletedToast: "Video quitado de la lista",
       backToLib: "← Biblioteca",
       loadingVideo: "Cargando video...",
@@ -87,8 +91,8 @@
       posTop: "⬆ Arriba",
       posBtnTitle: "Mover los subtítulos arriba o abajo sobre el video",
       fullscreenShort: "Completa",
-      fullscreenTitle: "Pantalla completa con subtítulos triples",
-      shortcutsHint: "Atajos en PC: Espacio pausa · R repetir frase · A / D frase anterior/siguiente · 1–4 cambiar modo",
+      fullscreenTitle: "Pantalla completa con subtítulos",
+      shortcutsHint: "Atajos en PC: Espacio pausa · R repetir frase · A / D frase anterior/siguiente · 1, 2, 3… cambiar modo",
       tabTranscript: "📝 Guion",
       tabVocab: "🃏 Tarjetas HSK",
       transcriptSearch: "Buscar en el guion...",
@@ -102,6 +106,16 @@
       subsWait: "Se actualiza solo apenas terminen.",
       subsPolling: (st) => `Estado actual: ${st}. Revisando cada 4 segundos...`,
       linesCount: (n) => `${n} líneas`,
+      writing: (p) => `escribiendo los subtítulos: ${p} %`,
+      noSpeech: "En este video nadie habla.",
+      subsFrom: { autor: "Subtítulos del autor", adentro: "Subtítulos del archivo", archivo: "Tu archivo de subtítulos", internet: "Subtítulos de internet, a tiempo", escuchado: "Escritos escuchando el video" },
+      fromPc: "Video de tu PC",
+      copying: (p) => `Este video no se puede ver acá tal como está. Le preparo una copia: ${p} %`,
+      copyNoRoom: "No queda lugar en el disco de tu PC para preparar este video.",
+      copyFailed: "No pude mostrar este video.",
+      modeTrans: "Solo traducción",
+      modeBoth: "Original y traducción",
+      modeOriginal: "Solo original",
       lineOf: (i, n, t) => `Línea ${i} de ${n} · ${t}`,
       viewList: "Lista",
       viewReview: "Repasar",
@@ -131,42 +145,8 @@
       upToHsk4: "Hasta HSK 4",
       upToHsk6: "Hasta HSK 6 (todas)",
       dlApkgBtn: "⬇ Descargar mazo Anki (.apkg)",
-      tvModalTitle: "📺 Conectar con Stremio (TV)",
-      tvSimpleSteps: "Abrí Stremio con tu cuenta iniciada (la misma de tu tele) y tocá el botón de abajo. Instala los 4 modos de subtítulos y tu fila «Zimu Subtitler» de una sola vez:",
-      tvPillRow: "🎬 Tu fila «Zimu Subtitler»",
-      tvPrimaryBtn: "📺 Instalar Zimu Subtitler en Stremio",
-      tvOrderNote: "En la tele, en Subtítulos, son cuatro renglones seguidos: «Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), {x} y «Chino» (solo chino). En tus videos, Chinotri se pone solo: es el renglón «English».",
-      tvOrderEs: "«Chinoesp» (chino y español)",
-      tvOrderEn: "«Chinoeng» (chino e inglés)",
-      tvLangLabel: "Traducción en la tele y en Anki",
-      tvLangSaved: "Listo. En la tele, salí del video y volvé a entrar.",
-      iaLabel: "Traducir con inteligencia artificial en la PC",
-      onTimeTitle: "Películas y series con el subtítulo a tiempo",
-      onTimeEs: "En la tele, entrá en Subtítulos > Español y elegí «Zimu Subtitler»: va a tiempo con el video que estás mirando. Si no hay en español, lo traduce.",
-      onTimeEn: "En la tele, entrá en Subtítulos > English y elegí «Zimu Subtitler»: va a tiempo con el video que estás mirando. Si no hay en inglés, lo traduce.",
-      rdConnect: "Conectar RealDebrid",
-      rdDisconnect: "Desconectar RealDebrid",
-      rdCancel: "Cancelar",
-      rdOff: "Opcional: si usás RealDebrid y lo conectás, tu PC escucha el video y acomoda también los más difíciles.",
-      rdWaiting: "Entrá con tu cuenta de RealDebrid y aceptá:",
-      rdOpen: "Abrir RealDebrid (código {x})",
-      rdOn: "✓ RealDebrid conectado.",
-      rdExpired: "El código venció. Probá de nuevo.",
-      rdCut: "RealDebrid se desconectó. Volvé a conectarlo.",
-      tvAddrTemp: "Ojo: esta dirección cambia cada vez que se reinicia Zimu Subtitler en tu PC. Si la tele deja de encontrar el addon, volvé a instalarlo desde acá.",
-      tvAddrLocal: "Este enlace sirve solo para Stremio en esta PC. Para la tele, usá «Conectar Stremio en la TV» en la ventana de Zimu Subtitler.",
-      tvLibSettings: "Ajustes de tu biblioteca (carpeta y playlist automática)",
-      tvFolderTitle: "Carpeta sincronizada en tu PC",
-      tvFolderPrefix: "Todo video que guardes en",
-      tvFolderSuffix: "aparece solo acá y en Zimu Subtitler de Stremio.",
-      tvPlaylistTitle: "Playlist de YouTube automática (opcional)",
-      playlistPlaceholder: "Enlace de tu playlist pública u oculta",
-      saveBtn: "Guardar",
-      playlistSaved: "Playlist guardada",
-      installBtn: "Instalar",
-      pastedToast: "Enlace pegado",
       pasteManualToast: "Mantené presionado y tocá Pegar",
-      pasteFirstToast: "Pegá un enlace de YouTube o Bilibili primero",
+      pasteFirstToast: "Pegá primero el link de un video",
       dlStartedToast: "¡Descarga iniciada en tu PC!",
       improveBtn: "⬆ Bajar en HD",
       improveTip: "Este video está en {q}p y se ve borroso. Lo baja de nuevo en hasta 1080p y conserva los subtítulos.",
@@ -177,7 +157,7 @@
       playToInspectToast: "Reproducí el video hasta una línea con subtítulos",
       loginDesc: "Ingresá tu clave personal para acceder a tu biblioteca.",
       loginPlaceholder: "Clave personal...",
-      loginQrHint: "Para entrar desde el celular, escaneá el código QR que muestra la ventana de Zimu Subtitler en tu PC.",
+      loginQrHint: "Para entrar desde el celular, escaneá el código QR que muestra la ventana de Zimu Stream en tu PC.",
       loginRemember: "Recordar en este dispositivo",
       loginBtn: "Entrar",
       logoutBtn: "Salir",
@@ -185,22 +165,21 @@
       stateMap: { "en cola": "En cola", "descargando": "Bajando", "subtitulos": "Subtítulos", "listo": "Listo", "error": "Error" },
     },
     en: {
-      docTitle: "Zimu Subtitler · Learn Mandarin by watching videos",
+      tagline: "Your videos, with subtitles",
       brandTitle: "Back to home",
-      taglineEs: "中文 · Pinyin · Español",
-      taglineEn: "中文 · Pinyin · English",
-      tvBtnFull: "TV / Stremio",
-      dlReady: "● HD Downloader ready",
-      dlReadyShort: "● HD",
-      dlReadyTitle: "Local downloader is connected: YouTube links download in HD with subtitles.",
       dlAddonOnly: "● Basic mode",
       dlAddonOnlyShort: "● Basic",
-      dlAddonOnlyTitle: "HD Downloader is off. Turn it on from Zimu Subtitler on your PC.",
-      offline: "Offline",
-      heroTitle: "Your Chinese video library",
-      heroDesc: "Paste a YouTube or Bilibili link to download it with triple subtitles, or watch your videos right here and on Stremio.",
-      tone1: "1st", tone2: "2nd", tone3: "3rd", tone4: "4th", tone5: "neutral",
-      urlPlaceholder: "Paste a YouTube or Bilibili link here...",
+      dlAddonOnlyTitle: "High quality downloads are off. Turn them on in Settings > Videos, in Zimu Stream on your PC.",
+      heroTitle: "What do you want to watch?",
+      heroDesc: "Paste a video link and watch it with subtitles.",
+      addLocal: "📁 Add a video from this PC",
+      urlPlaceholder: "Paste a video link...",
+      sitesSummary: (a, n) => `Works with ${a} and ${n} more sites`,
+      copiedOne: (s) => `You copied a link from ${s}`,
+      copiedMany: (n) => `You copied ${n} links`,
+      copiedAdd: "Add",
+      copiedClose: "Don't add",
+      alreadyThere: "That video is already in your library.",
       paste: "Paste",
       q1080: "1080p HD (Recommended)",
       q720: "720p (lighter)",
@@ -223,11 +202,16 @@
       queueTitle: "Download queue",
       remove: "Remove",
       yourVideos: "Your videos",
+      continueTitle: "Continue watching",
+      timeLeft: (x) => `${x} left`,
+      forgetTip: "Remove from “Continue watching”",
+      resumedAt: (x) => `Resuming at ${x}`,
+      startOver: "Watch from the beginning",
       filterAll: "All",
       filterReady: "Ready",
       filterWorking: "Processing",
       searchPlaceholder: "Search by title or channel...",
-      emptyNoVideos: "No videos yet. Paste a YouTube or Bilibili link above to get started.",
+      emptyNoVideos: "No videos yet. Paste a link above to get started.",
       emptyNoMatch: "No videos match this filter.",
       statusReady: "✓ Ready",
       statusError: "Error",
@@ -236,7 +220,7 @@
       cardsBtn: "🃏 Cards",
       dlTooltip: "Download MP4, SRT or Anki deck",
       delTooltip: "Remove from list (never deletes files from your folder)",
-      confirmDelete: "Remove this video from the list? The file on your PC won't be deleted.",
+      confirmDelete: "Remove this video from the list? If it's a file of yours, it won't be deleted from your PC.",
       deletedToast: "Video removed from list",
       backToLib: "← Library",
       loadingVideo: "Loading video...",
@@ -247,7 +231,7 @@
       ankiSentToast: "Queued to add to your Anki",
       videoMissing: "This video is still downloading or has no local file yet.",
       inspectWords: "🔍 Break down words",
-      playPrompt: "▶ Press play to see triple subtitles",
+      playPrompt: "▶ Press play to see the subtitles",
       lookupTitle: "Word breakdown (HSK)",
       closeBtn: "Close ✕",
       analyzing: "Analyzing words...",
@@ -269,8 +253,8 @@
       posTop: "⬆ Top",
       posBtnTitle: "Move overlay subtitles to top or bottom of video",
       fullscreenShort: "Fullscreen",
-      fullscreenTitle: "Fullscreen with triple subtitles",
-      shortcutsHint: "PC shortcuts: Space pause · R repeat line · A / D prev/next line · 1–4 switch mode",
+      fullscreenTitle: "Fullscreen with subtitles",
+      shortcutsHint: "PC shortcuts: Space pause · R repeat line · A / D prev/next line · 1, 2, 3… switch mode",
       tabTranscript: "📝 Transcript",
       tabVocab: "🃏 HSK Cards",
       transcriptSearch: "Search transcript...",
@@ -284,6 +268,16 @@
       subsWait: "Updates automatically once ready.",
       subsPolling: (st) => `Current status: ${st}. Checking every 4 seconds...`,
       linesCount: (n) => `${n} lines`,
+      writing: (p) => `writing the subtitles: ${p}%`,
+      noSpeech: "Nobody speaks in this video.",
+      subsFrom: { autor: "Author's subtitles", adentro: "Subtitles from the file", archivo: "Your subtitle file", internet: "Internet subtitles, on time", escuchado: "Written by listening to the video" },
+      fromPc: "Video from your PC",
+      copying: (p) => `This video can't play here as it is. Making a copy that can: ${p}%`,
+      copyNoRoom: "There isn't enough disk space on your PC to prepare this video.",
+      copyFailed: "I couldn't play this video.",
+      modeTrans: "Translation only",
+      modeBoth: "Original and translation",
+      modeOriginal: "Original only",
       lineOf: (i, n, t) => `Line ${i} of ${n} · ${t}`,
       viewList: "List",
       viewReview: "Study",
@@ -313,39 +307,6 @@
       upToHsk4: "Up to HSK 4",
       upToHsk6: "Up to HSK 6 (all)",
       dlApkgBtn: "⬇ Download Anki deck (.apkg)",
-      tvModalTitle: "📺 Connect with Stremio (TV)",
-      tvSimpleSteps: "Open Stremio signed into your account (same one as your TV) and click below. It installs all 4 subtitle modes and your “Zimu Subtitler” video row all at once:",
-      tvPillRow: "🎬 Your “Zimu Subtitler” row",
-      tvPrimaryBtn: "📺 Install Zimu Subtitler in Stremio",
-      tvOrderNote: "On your TV, under Subtitles, they are four entries in a row: “Chinotri” (all three lines), “Chinopin” (Chinese and pinyin), {x} and “Chino” (Chinese only). In your own videos, Chinotri turns on by itself: it is the “English” entry.",
-      tvOrderEs: "“Chinoesp” (Chinese and Spanish)",
-      tvOrderEn: "“Chinoeng” (Chinese and English)",
-      tvLangLabel: "Translation on TV and in Anki",
-      tvLangSaved: "Done. On your TV, leave the video and open it again.",
-      iaLabel: "Translate with AI on the PC",
-      onTimeTitle: "Movies and shows with subtitles on time",
-      onTimeEs: "On your TV, go to Subtitles > Español and choose “Zimu Subtitler”: it matches the video you're watching. If there are none in Spanish, it translates them.",
-      onTimeEn: "On your TV, go to Subtitles > English and choose “Zimu Subtitler”: it matches the video you're watching. If there are none in English, it translates them.",
-      rdConnect: "Connect RealDebrid",
-      rdDisconnect: "Disconnect RealDebrid",
-      rdCancel: "Cancel",
-      rdOff: "Optional: if you use RealDebrid and connect it, your PC listens to the video and fixes the harder ones too.",
-      rdWaiting: "Sign in to your RealDebrid account and approve:",
-      rdOpen: "Open RealDebrid (code {x})",
-      rdOn: "✓ RealDebrid connected.",
-      rdExpired: "The code expired. Try again.",
-      rdCut: "RealDebrid got disconnected. Connect it again.",
-      tvAddrTemp: "Heads up: this address changes every time Zimu Subtitler restarts on your PC. If your TV stops finding the addon, install it again from here.",
-      tvAddrLocal: "This link only works for Stremio on this PC. For your TV, use “Conectar Stremio en la TV” in the Zimu Subtitler window.",
-      tvLibSettings: "Library settings (folder & auto playlist)",
-      tvFolderTitle: "Synced folder on your PC",
-      tvFolderPrefix: "Any video you place in",
-      tvFolderSuffix: "appears automatically here and in Zimu Subtitler on Stremio.",
-      tvPlaylistTitle: "Auto-sync YouTube playlist (optional)",
-      playlistPlaceholder: "Public or unlisted playlist link",
-      saveBtn: "Save",
-      playlistSaved: "Playlist saved",
-      installBtn: "Install",
       pastedToast: "Link pasted",
       pasteManualToast: "Long-press the box and tap Paste",
       pasteFirstToast: "Paste a YouTube or Bilibili link first",
@@ -359,7 +320,7 @@
       playToInspectToast: "Play the video to a line with subtitles",
       loginDesc: "Enter your personal access key to open your library.",
       loginPlaceholder: "Personal key...",
-      loginQrHint: "To open it on your phone, scan the QR code shown in the Zimu Subtitler window on your PC.",
+      loginQrHint: "To open it on your phone, scan the QR code shown in the Zimu Stream window on your PC.",
       loginRemember: "Remember this device",
       loginBtn: "Sign in",
       logoutBtn: "Log out",
@@ -369,9 +330,9 @@
   };
 
   const state = {
-    uiLang: localStorage.getItem("chinotv_ui_lang") === "en" ? "en" : "es",
-    subLang: localStorage.getItem("chinotv_sub_lang") === "en" ? "en" : "es",
-    dlLang: localStorage.getItem("chinotv_sub_lang") === "en" ? "en" : "es",
+    uiLang: localStorage.getItem("zimu_ui_lang") === "en" ? "en" : "es",
+    subLang: localStorage.getItem("zimu_sub_lang") === "en" ? "en" : "es",
+    dlLang: localStorage.getItem("zimu_sub_lang") === "en" ? "en" : "es",
     overview: null,
     serverOnline: true,
     offlineSummaries: [],
@@ -386,11 +347,14 @@
     playback: null,
     enLoadingFor: null,
     activeCueIndex: -1,
-    mode: localStorage.getItem("chinotv_mode") || "completo",
-    toneColors: localStorage.getItem("chinotv_colors") !== "0",
-    fontSize: localStorage.getItem("chinotv_size") || "md",
-    subPlace: localStorage.getItem("chinotv_sub_place_v2") || "overlay",
-    overlayPos: localStorage.getItem("chinotv_overlay_pos") === "top" ? "top" : "bottom",
+    mode: localStorage.getItem("zimu_mode") || "completo",
+    foreignMode: localStorage.getItem("zimu_foreign_mode") || "trad", // en los videos que no están en chino
+    shown: null, // {cual}: la copia que se está mostrando, o 0 si es el video tal como está
+    resumedAt: 0, // en qué segundo arrancó, si no fue desde el principio
+    toneColors: localStorage.getItem("zimu_colors") !== "0",
+    fontSize: localStorage.getItem("zimu_size") || "md",
+    subPlace: localStorage.getItem("zimu_sub_place") || "overlay",
+    overlayPos: localStorage.getItem("zimu_overlay_pos") === "top" ? "top" : "bottom",
     vocab: null,
     hskFilter: "all",
     vocabView: "list",
@@ -430,8 +394,11 @@
   function fmtSize(bytes) {
     if (!bytes) return "";
     const mb = bytes / (1024 * 1024);
-    return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
+    return mb >= 1024 ? `${(mb / 1024).toLocaleString(state.uiLang, { maximumFractionDigits: 1 })} GB` : `${Math.round(mb)} MB`;
   }
+
+  const channelOf = (v) => (v.canal === "Video de tu PC" ? t("fromPc") : v.canal);
+  const subsFrom = (v) => (v.subs_de === undefined ? v.origen_chino : t("subsFrom")[v.subs_de]) || "";
 
   let toastTimer = null;
   function showToast(msg) {
@@ -440,6 +407,19 @@
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+  }
+
+  let answer = () => {};
+  function closeModal(el, yes = false) {
+    el.style.display = "none";
+    if (el.id === "askModal") answer(yes);
+  }
+  function ask(text, yes) {
+    $("askText").textContent = text;
+    $("askYesBtn").textContent = yes;
+    $("askModal").style.display = "flex";
+    $("askYesBtn").focus();
+    return new Promise((resolve) => { answer = resolve; });
   }
 
   async function apiGet(url) {
@@ -488,8 +468,7 @@
   // ==================== IDIOMA DE INTERFAZ Y SUBTÍTULOS ====================
   function applyUiLanguage() {
     document.documentElement.lang = state.uiLang;
-    document.title = t("docTitle");
-    $("brandTagline").textContent = state.subLang === "en" ? t("taglineEn") : t("taglineEs");
+    renderSites();
 
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       el.textContent = t(el.dataset.i18n);
@@ -516,7 +495,7 @@
       renderTopbar(state.overview);
       renderDownloader(state.overview.downloader);
       renderLibrary(state.overview.videos || []);
-      renderTvModal(state.overview);
+      ajustes.mostrar(state.overview);
     } else if (!state.serverOnline) {
       renderOfflineState();
     }
@@ -535,8 +514,8 @@
     state.uiLang = lang === "en" ? "en" : "es";
     state.subLang = state.uiLang;
     state.dlLang = state.uiLang;
-    localStorage.setItem("chinotv_ui_lang", state.uiLang);
-    localStorage.setItem("chinotv_sub_lang", state.subLang);
+    localStorage.setItem("zimu_ui_lang", state.uiLang);
+    localStorage.setItem("zimu_sub_lang", state.subLang);
     applyUiLanguage();
     if (state.activeVideoId && state.subLang === "en") {
       ensureEnglishLoaded(state.activeVideoId);
@@ -546,7 +525,7 @@
   function setSubLanguage(lang) {
     state.subLang = lang === "en" ? "en" : "es";
     state.dlLang = state.subLang;
-    localStorage.setItem("chinotv_sub_lang", state.subLang);
+    localStorage.setItem("zimu_sub_lang", state.subLang);
     applyUiLanguage();
     if (state.activeVideoId && state.subLang === "en") {
       ensureEnglishLoaded(state.activeVideoId);
@@ -585,11 +564,81 @@
     }
   }
 
+  // ==================== LINKS DE VIDEOS ====================
+  // Sirve un link pelado o el mensaje entero que copia una app al compartir: en la caja queda solo el link
+  function cleanUrlInput() {
+    const links = window.ZimuEnlaces.buscar($("urlInput").value).filter((l) => !l.no);
+    if (links.length) $("urlInput").value = links.map((l) => l.url).join(" ");
+    $("addHint").style.display = "none";
+  }
+
+  function showHint(text) {
+    $("addHint").textContent = text;
+    $("addHint").style.display = text ? "block" : "none";
+  }
+
+  async function addVideos(text) {
+    const btns = [$("addSubmitBtn"), $("copiedAddBtn")];
+    btns.forEach((b) => { b.disabled = true; });
+    showHint("");
+    try {
+      const res = await apiPost("/api/web/add", { url: text, quality: $("qualitySelect").value, idioma: state.uiLang });
+      $("urlInput").value = "";
+      closeCopied(window.ZimuEnlaces.buscar(text));
+      if (!(res.added || []).length) showHint(t("alreadyThere"));
+      else {
+        showHint(res.tip || "");
+        showToast(t(res.via === "descargador" ? "dlStartedToast" : "queuedToast"));
+      }
+      await loadOverview();
+    } catch (err) {
+      showHint(err.message);
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  // Lo que se copio en otro lado: se ofrece una sola vez, y nunca se agrega solo
+  let copied = [];
+  const copiedSeen = () => { try { return JSON.parse(localStorage.getItem("zimu_copied")) || []; } catch { return []; } };
+  function offerCopied(text) {
+    const seen = new Set([...copiedSeen(), ...((state.overview || {}).videos || []).map((v) => v.url)]);
+    const links = window.ZimuEnlaces.buscar(text).filter((l) => !l.no && !seen.has(l.url));
+    if (!links.length) return false;
+    copied = links;
+    const title = links.length === 1 ? window.ZimuEnlaces.titulo(text) : "";
+    $("copiedText").textContent = (links.length === 1 ? t("copiedOne", links[0].nombre) : t("copiedMany", links.length)) + (title ? `: ${title}` : "");
+    $("copiedBox").style.display = "flex";
+    return true;
+  }
+  function closeCopied(links = copied) {
+    localStorage.setItem("zimu_copied", JSON.stringify([...copiedSeen(), ...links.map((l) => l.url)].slice(-40)));
+    if (copied.every((c) => copiedSeen().includes(c.url))) $("copiedBox").style.display = "none";
+  }
+  window.zimuCopiado = offerCopied; // lo llama la ventana de la PC
+
+  window.zimuArchivos = async (files) => { // y este, con los videos que elegiste en la PC
+    try {
+      const res = await apiPost("/api/web/local/add", { archivos: files });
+      showHint(res.added.length ? "" : t("alreadyThere"));
+      if (res.added.length) showToast(t("queuedToast"));
+      await loadOverview();
+    } catch (err) {
+      showHint(err.message);
+    }
+  };
+
+  function renderSites() {
+    const names = window.ZimuEnlaces.nombres;
+    $("sitesSummary").textContent = t("sitesSummary", names.slice(0, 3).join(", "), names.length - 3);
+    $("sitesList").textContent = names.join(" · ");
+  }
+
   // ==================== BOVEDA OFFLINE + OVERVIEW UNIFICADO ====================
   async function refreshOfflineSummaries() {
-    if (!window.ChinoOffline) return;
+    if (!window.ZimuOffline) return;
     try {
-      const list = await window.ChinoOffline.dbListSummaries();
+      const list = await window.ZimuOffline.dbListSummaries();
       state.offlineSummaries = list;
       state.offlineMap = new Map(list.map((x) => [x.id, x]));
     } catch {
@@ -634,6 +683,7 @@
 
   function renderOfflineState() {
     const pill = $("dlStatusPill");
+    pill.style.display = "";
     pill.textContent = t("offlinePill");
     pill.className = "pill pill-blue";
     pill.title = t("offlineBannerText");
@@ -654,12 +704,14 @@
       const data = await apiGet("/api/web/overview");
       state.serverOnline = true;
       state.overview = data;
+      if (!localStorage.getItem("zimu_ui_lang") && data.idioma_traduccion !== state.uiLang) setUiLanguage(data.idioma_traduccion); // la primera vez
       const banner = $("offlineBanner");
       if (banner) banner.style.display = "none";
       renderTopbar(data);
       renderDownloader(data.downloader);
+      followOthers(Vistos.juntar(data.videos, sendSeen));
       renderLibrary(data.videos || []);
-      renderTvModal(data);
+      ajustes.mostrar(data);
     } catch (err) {
       if (err && String(err.message || "").includes("Requiere clave")) return;
       state.serverOnline = false;
@@ -667,18 +719,12 @@
     }
   }
 
-  function renderTopbar(data) {
+  function renderTopbar(data) { // si todo anda, no hace falta decir nada
     const pill = $("dlStatusPill");
-    const narrow = window.innerWidth <= 600;
-    if (data.downloader && data.downloader.available) {
-      pill.textContent = narrow ? t("dlReadyShort") : t("dlReady");
-      pill.className = "pill pill-green";
-      pill.title = t("dlReadyTitle");
-    } else {
-      pill.textContent = narrow ? t("dlAddonOnlyShort") : t("dlAddonOnly");
-      pill.className = "pill pill-amber";
-      pill.title = t("dlAddonOnlyTitle");
-    }
+    pill.style.display = data.downloader && data.downloader.available ? "none" : "";
+    pill.textContent = t(window.innerWidth <= 600 ? "dlAddonOnlyShort" : "dlAddonOnly");
+    pill.className = "pill pill-amber";
+    pill.title = t("dlAddonOnlyTitle");
   }
 
   function renderDownloader(dl) {
@@ -739,8 +785,41 @@
     return map[estado] || fallback || estado;
   }
 
+  // ---- Seguir viendo (vistos.js)
+  const seenBar = (id) => (Vistos.parte(id) ? `<div class="thumb-seen"><span style="width:${Math.max(2, Math.round(Vistos.parte(id) * 100))}%"></span></div>` : "");
+
+  function fmtLeft(id) {
+    const x = Vistos.de(id), min = Math.max(1, Math.round((x.dur - x.ms) / 60000));
+    return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  }
+
+  /** Los que quedaron por la mitad, arriba de todos. */
+  function renderContinue(videos) {
+    $("continueRow").style.display = videos.length ? "block" : "none";
+    $("continueList").innerHTML = videos.map((v) => `
+      <article class="continue-card">
+        <div class="thumb-wrap" data-open-video="${escapeHtml(v.id)}">
+          ${v.thumb_url ? `<img src="${escapeHtml(v.thumb_url)}" alt="" loading="lazy">` : `<div class="thumb-none">🎬</div>`}
+          ${seenBar(v.id)}
+          <div class="thumb-play"><div class="thumb-play-circle">▶</div></div>
+        </div>
+        <button type="button" class="continue-x" data-forget-video="${escapeHtml(v.id)}" title="${escapeHtml(t("forgetTip"))}">✕</button>
+        <div class="continue-title" data-open-video="${escapeHtml(v.id)}">${escapeHtml(v.titulo)}</div>
+        <div class="continue-left">${escapeHtml(t("timeLeft", fmtLeft(v.id)))}</div>
+      </article>
+    `).join("");
+  }
+
+  /** Cuenta que no arrancó desde el principio, y deja volver. */
+  function sayResumed(seconds) {
+    state.resumedAt = seconds;
+    $("resumeNote").style.display = seconds ? "flex" : "none";
+    $("resumeText").textContent = seconds ? t("resumedAt", fmtDur(seconds)) : "";
+  }
+
   function renderLibrary(serverVideos) {
     const videos = mergeUnifiedVideos(serverVideos);
+    renderContinue(state.search || state.filterStatus !== "all" ? [] : Vistos.empezados(videos.filter((v) => v.has_video)).slice(0, 8));
     $("videoCount").textContent = String(videos.length);
     const q = state.search.trim().toLowerCase();
     const filtered = videos.filter((v) => {
@@ -748,7 +827,7 @@
       if (state.filterStatus === "offline" && !v.saved_offline) return false;
       if (state.filterStatus === "working" && v.estado === "listo") return false;
       if (q) {
-        const hay = `${v.titulo} ${v.canal} ${v.origen_chino}`.toLowerCase();
+        const hay = `${v.titulo} ${channelOf(v)} ${subsFrom(v)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -761,17 +840,15 @@
     }
 
     grid.innerHTML = filtered.map((v) => {
-      const statusPill = v.estado === "listo"
-        ? `<span class="pill pill-green thumb-status">${escapeHtml(t("statusReady"))}</span>`
-        : (v.estado === "error"
-          ? `<span class="pill pill-red thumb-status">${escapeHtml(t("statusError"))}</span>`
-          : `<span class="pill pill-blue thumb-status">${escapeHtml(localizedState(v.estado, v.estado_texto) + (v.progreso ? ` ${v.progreso}%` : ""))}</span>`);
+      const statusPill = v.estado === "listo" ? "" : v.estado === "error" // si ya se puede mirar, no hace falta decirlo
+        ? `<span class="pill pill-red thumb-status">${escapeHtml(t("statusError"))}</span>`
+        : `<span class="pill pill-blue thumb-status">${escapeHtml(localizedState(v.estado, v.estado_texto) + (v.progreso ? ` ${v.progreso}%` : ""))}</span>`;
       const offlineBadge = v.saved_offline
         ? `<span class="pill pill-blue thumb-offline-pill">${escapeHtml(t("savedOfflineBadge"))}</span>`
         : "";
       const dur = fmtDur(v.duracion);
       const size = fmtSize(v.tamano);
-      const metaParts = [v.canal, size, v.origen_chino].filter(Boolean);
+      const metaParts = [channelOf(v), size, subsFrom(v)].filter(Boolean);
       const canWatch = v.has_video || v.has_subs;
       const savingPct = state.savingOfflineIds.get(v.id);
       const offlineBtnHtml = (!v.local_only && state.serverOnline && v.estado === "listo" && canWatch)
@@ -779,15 +856,16 @@
           ? `<button type="button" class="btn btn-subtle btn-sm" disabled>${savingPct}%</button>`
           : (v.saved_offline
             ? `<button type="button" class="btn btn-subtle btn-sm active-toggle" data-toggle-offline="${escapeHtml(v.id)}" title="${escapeHtml(t("removeOfflineBtn"))}">📱</button>`
-            : `<button type="button" class="btn btn-subtle btn-sm" data-toggle-offline="${escapeHtml(v.id)}" title="${escapeHtml(t("saveOfflineTip"))}">📥</button>`))
+            : `<button type="button" class="btn btn-subtle btn-sm no-pc" data-toggle-offline="${escapeHtml(v.id)}" title="${escapeHtml(t("saveOfflineTip"))}">📥</button>`))
         : "";
       return `
         <article class="video-card">
           <div class="thumb-wrap" data-open-video="${escapeHtml(v.id)}">
-            <img src="${escapeHtml(v.thumb_url)}" alt="" loading="lazy">
+            ${v.thumb_url ? `<img src="${escapeHtml(v.thumb_url)}" alt="" loading="lazy">` : `<div class="thumb-none">🎬</div>`}
             ${statusPill}
             ${offlineBadge}
             ${dur ? `<span class="thumb-dur">${escapeHtml(dur)}</span>` : ""}
+            ${seenBar(v.id)}
             <div class="thumb-play"><div class="thumb-play-circle">▶</div></div>
           </div>
           <div class="video-card-body">
@@ -797,7 +875,7 @@
             ${v.mejorable && state.serverOnline ? `<div class="video-card-low"><span class="pill pill-amber">${v.calidad}p</span><button type="button" class="btn btn-subtle btn-sm" data-improve="${escapeHtml(v.id)}" title="${escapeHtml(t("improveTip").replace("{q}", v.calidad))}">${escapeHtml(t("improveBtn"))}</button></div>` : ""}
             <div class="video-card-actions">
               <button type="button" class="btn btn-primary btn-sm" data-open-video="${escapeHtml(v.id)}" ${canWatch ? "" : "disabled"}>${escapeHtml(t("watchBtn"))}</button>
-              <button type="button" class="btn btn-subtle btn-sm" data-open-vocab="${escapeHtml(v.id)}" ${v.has_subs ? "" : "disabled"}>${escapeHtml(t("cardsBtn"))}</button>
+              ${v.chino === false ? "" : `<button type="button" class="btn btn-subtle btn-sm" data-open-vocab="${escapeHtml(v.id)}" ${v.has_subs ? "" : "disabled"}>${escapeHtml(t("cardsBtn"))}</button>`}
               ${offlineBtnHtml}
               <button type="button" class="btn btn-subtle btn-sm" data-dl-video="${escapeHtml(v.id)}" ${canWatch ? "" : "disabled"} title="${escapeHtml(t("dlTooltip"))}">⬇</button>
               <button type="button" class="btn btn-ghost btn-sm" data-delete-video="${escapeHtml(v.id)}" data-local-only="${v.local_only ? "1" : "0"}" title="${escapeHtml(t("delTooltip"))}">🗑</button>
@@ -808,85 +886,6 @@
     }).join("");
   }
 
-  function renderTvModal(data) {
-    $("localFolderCode").textContent = data.local_folder || "";
-    const plInput = $("playlistInput");
-    if (document.activeElement !== plInput) {
-      plInput.value = data.playlist || "";
-    }
-    const addons = data.stremio_addons || [];
-    const primary = addons.find((a) => a.primary) || addons[0];
-    const primaryBtn = $("stremioPrimaryBtn");
-    if (primaryBtn && primary) {
-      primaryBtn.href = primary.install_url;
-      const note = $("stremioAddrNote");
-      const key = { temporal: "tvAddrTemp", esta_pc: "tvAddrLocal" }[primary.direccion];
-      note.textContent = key ? t(key) : "";
-      note.style.display = key ? "block" : "none";
-    }
-    renderTranslation(data);
-  }
-
-  // Idioma de la traducción en la tele y traductor con IA: son ajustes de la PC, valen para todos los dispositivos
-  function renderTranslation(data) {
-    const en = data.idioma_traduccion === "en";
-    document.querySelectorAll("#tvLangSwitch .seg-btn").forEach((b) => b.classList.toggle("active", (b.dataset.tvLang === "en") === en));
-    $("tvPillAll").textContent = `中文 + Pinyin + ${en ? "English" : "Español"}`;
-    $("tvPillTrans").textContent = `中文 + ${en ? "English" : "Español"}`;
-    $("tvOrderNote").textContent = t("tvOrderNote").replace("{x}", t(en ? "tvOrderEn" : "tvOrderEs"));
-    $("tvPillOnTime").textContent = en ? "English on time" : "Español a tiempo";
-    $("onTimeHelp").textContent = t(en ? "onTimeEn" : "onTimeEs");
-    if (data.ia) {
-      $("iaToggle").checked = data.ia.activa;
-      $("iaStatus").textContent = data.ia.texto[state.uiLang] || data.ia.texto.es;
-    }
-    if (data.a_tiempo) renderRealDebrid(data.a_tiempo.realdebrid);
-  }
-
-  // RealDebrid se conecta con un código que el usuario acepta en la página de RealDebrid: acá no se escribe ninguna clave
-  let rdTimer = null;
-  function renderRealDebrid(rd) {
-    state.realdebrid = rd;
-    const waiting = !rd.conectado && !!rd.codigo;
-    $("rdBtn").textContent = t(rd.conectado ? "rdDisconnect" : waiting ? "rdCancel" : "rdConnect");
-    $("rdStatus").textContent = t(rd.conectado ? "rdOn" : waiting ? "rdWaiting" : { vencido: "rdExpired", cortado: "rdCut" }[rd.aviso] || "rdOff");
-    $("rdLink").style.display = waiting ? "" : "none";
-    clearTimeout(rdTimer);
-    if (!waiting) return;
-    $("rdLink").href = rd.enlace;
-    $("rdLink").textContent = t("rdOpen").replace("{x}", rd.codigo);
-    rdTimer = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/web/a-tiempo");
-        renderRealDebrid(res.ok ? (await res.json()).realdebrid : rd);
-      } catch { renderRealDebrid(rd); }
-    }, 3000);
-  }
-
-  async function toggleRealDebrid() {
-    const rd = state.realdebrid || {};
-    $("rdBtn").disabled = true;
-    try {
-      renderRealDebrid((await apiPost(`/api/web/realdebrid/${rd.conectado || rd.codigo ? "desconectar" : "conectar"}`)).realdebrid);
-    } catch (e) {
-      showToast(e.message);
-    } finally {
-      $("rdBtn").disabled = false;
-    }
-  }
-
-  async function saveTranslation(change) {
-    try {
-      const res = await apiPost("/api/web/settings", change);
-      Object.assign(state.overview || {}, { idioma_traduccion: res.idioma_traduccion, ia: res.ia });
-      renderTranslation(res);
-      if (change.idioma_traduccion) showToast(t("tvLangSaved"));
-    } catch (e) {
-      showToast(e.message);
-      if (state.overview) renderTranslation(state.overview);
-    }
-  }
-
   // ==================== REPRODUCTOR Y SUBTÍTULOS TRIPLES ====================
   function updateAnkiBtnLabel(v) {
     const ankiBtn = $("sendAnkiBtn");
@@ -895,9 +894,13 @@
     else ankiBtn.textContent = t("ankiSend");
   }
 
-  async function openVideo(vid, initialTab = "transcript") {
+  /** `watch`: tocó para mirarlo, así que arranca solo (si ya tiene subtítulos). */
+  async function openVideo(vid, initialTab = "transcript", watch = false) {
+    ajustes.cerrar();
     state.activeVideoId = vid;
+    state.startPlaying = watch;
     state.playback = null;
+    state.shown = null;
     state.enLoadingFor = null;
     state.activeCueIndex = -1;
     state.vocab = null;
@@ -921,6 +924,8 @@
 
   function closeVideo() {
     const videoEl = $("videoEl");
+    noteSeen({ ya: true });
+    sayResumed(0);
     videoEl.pause();
     videoEl.removeAttribute("src");
     videoEl.load();
@@ -931,24 +936,77 @@
     state.activeIsOffline = false;
     clearTimeout(state.playerPollTimer);
     state.activeVideoId = null;
+    state.startPlaying = false;
     state.playback = null;
+    state.shown = null;
     $("playerView").style.display = "none";
     $("libraryView").style.display = "block";
     history.replaceState(null, "", window.location.pathname);
     loadOverview();
   }
 
+  /** Un video que no está en chino: sin pinyin, palabras ni tarjetas, y se elige entre la traducción y lo que se dice. */
+  const isForeign = () => Boolean(state.playback && state.playback.video.chino === false);
+
+  const sendSeen = (vistos) => apiPost("/api/web/vistos", { vistos });
+
+  /** Anota por dónde va, para seguir desde ahí en cualquier aparato (vistos.js). */
+  function noteSeen(how) {
+    const v = state.playback && state.playback.video, videoEl = $("videoEl");
+    if (!v || !videoEl.getAttribute("src")) return;
+    const tell = state.serverOnline && !String(v.id).startsWith("loc_");
+    Vistos.anotar(v.id, videoEl.currentTime * 1000, videoEl.duration * 1000, { ...how, enviar: tell ? sendSeen : null });
+    if (state.resumedAt && Math.abs(videoEl.currentTime - state.resumedAt) > 30) sayResumed(0);
+  }
+
+  /** Mientras estaba en pausa lo siguió en otro aparato: va hasta ahí. */
+  function followOthers(ids) {
+    const videoEl = $("videoEl"), at = Vistos.desde(state.activeVideoId) / 1000;
+    if (!at || !ids.includes(state.activeVideoId) || !videoEl.paused || !videoEl.getAttribute("src")) return;
+    videoEl.currentTime = at;
+    sayResumed(at);
+  }
+
+  /** Lo pone en pantalla. Si este equipo no lo puede mostrar como está, la PC le prepara una copia (formatos.js). */
+  async function showVideo(v, atLeast = 0) {
+    const videoEl = $("videoEl"), missing = $("videoMissingState");
+    const waiting = () => state.activeVideoId === v.id;
+    const say = (text) => {
+      missing.style.display = text ? "grid" : "none";
+      missing.querySelector("p").textContent = text;
+    };
+    if (!v.has_video || !v.video_url) return say(t("videoMissing"));
+    if (state.shown && atLeast <= state.shown.cual) return; // ya está, o se está preparando
+    state.shown = { cual: atLeast };
+    try {
+      const { url, cual } = state.activeIsOffline ? { url: v.video_url, cual: 0 }
+        : await Formatos.direccion(v, atLeast, (how, path) => (how === "POST" ? apiPost(path, {}) : apiGet(path)), (p) => waiting() && say(t("copying", p)), waiting);
+      if (!waiting() || !url) return;
+      state.shown = { cual };
+      say("");
+      const at = atLeast ? videoEl.currentTime || 0 : Vistos.desde(v.id) / 1000;
+      videoEl.src = url;
+      if (at) videoEl.currentTime = at;
+      if (!atLeast) sayResumed(at);
+      if (state.startPlaying && (state.playback.ready || state.playback.cues.length)) videoEl.play().catch(() => {});
+      state.startPlaying = false;
+    } catch (err) {
+      if (waiting()) say(t(err.message === "lugar" ? "copyNoRoom" : "copyFailed"));
+    }
+  }
+
   function applyPlaybackRecord(data) {
     state.playback = data;
     const v = data.video;
     $("playerTitle").textContent = v.titulo;
-    const meta = [v.canal, fmtDur(v.duracion), v.origen_chino, fmtSize(v.tamano)].filter(Boolean);
+    const meta = [channelOf(v), fmtDur(v.duracion), subsFrom(v), fmtSize(v.tamano)].filter(Boolean);
     $("playerSubtitleMeta").textContent = meta.join(" · ");
     updateAnkiBtnLabel(v);
+    $("playerView").classList.toggle("otro-idioma", isForeign());
+    $("playerView").classList.toggle("sin-original", isForeign() && !data.cues.some((c) => c.zh && c.zh !== cueTranslation(c)));
+    if (isForeign()) setSideTab("transcript");
     $("sendAnkiBtn").style.display = (state.serverOnline && !state.activeIsOffline && !String(v.id || "").startsWith("loc_")) ? "inline-flex" : "none";
 
-    const videoEl = $("videoEl");
-    const missing = $("videoMissingState");
     const shell = $("videoShell");
     if (v.text_only) {
       shell.style.display = "none";
@@ -961,14 +1019,7 @@
       shell.style.display = "block";
       $("subPlaceSwitch").style.display = "inline-flex";
       $("fullscreenBtn").style.display = "inline-flex";
-      if (v.has_video && v.video_url) {
-        missing.style.display = "none";
-        if (videoEl.getAttribute("src") !== v.video_url) {
-          videoEl.src = v.video_url;
-        }
-      } else {
-        missing.style.display = "grid";
-      }
+      showVideo(v);
     }
 
     if (data.ready && data.cues.length > 0) {
@@ -976,20 +1027,21 @@
       renderTranscript();
       updateActiveCue(true);
     } else {
-      const stLabel = localizedState(v.estado, v.estado_texto);
-      $("stageZh").textContent = t("subsPreparing", stLabel);
+      const stLabel = localizedState(v.estado, v.estado_texto) + (v.progreso ? ` ${v.progreso} %` : "");
+      $("cueCounter").textContent = "";
+      $("stageZh").textContent = data.ready ? t("noSpeech") : t("subsPreparing", stLabel);
       $("stagePy").textContent = "";
-      $("stageEs").textContent = t("subsWait");
-      $("transcriptList").innerHTML = `<div class="muted small" style="padding:14px;">${escapeHtml(t("subsPolling", stLabel))}</div>`;
-      if (state.serverOnline && !state.activeIsOffline) {
-        clearTimeout(state.playerPollTimer);
-        state.playerPollTimer = setTimeout(() => {
-          if (state.activeVideoId === v.id) {
-            loadVideoData(v.id);
-            loadVocabData(v.id);
-          }
-        }, 4000);
-      }
+      $("stageEs").textContent = data.ready ? "" : t("subsWait");
+      $("transcriptList").innerHTML = `<div class="muted small" style="padding:14px;">${escapeHtml(data.ready ? t("noSpeech") : t("subsPolling", stLabel))}</div>`;
+    }
+    if ((!data.ready || v.parcial) && state.serverOnline && !state.activeIsOffline) {
+      clearTimeout(state.playerPollTimer);
+      state.playerPollTimer = setTimeout(() => {
+        if (state.activeVideoId === v.id) {
+          loadVideoData(v.id);
+          loadVocabData(v.id);
+        }
+      }, 4000);
     }
   }
 
@@ -1001,6 +1053,7 @@
     state.activeVideoId = rec.id;
     state.activeIsOffline = true;
     state.playback = null;
+    state.shown = null;
     state.enLoadingFor = null;
     state.activeCueIndex = rec.video_blob ? -1 : 0;
     state.vocab = rec.vocab || null;
@@ -1032,6 +1085,7 @@
         has_subs: Boolean(rec.cues && rec.cues.length),
         video_url: blobUrl,
         origen_chino: t("savedOfflineBadge"),
+        chino: rec.chino !== false,
         text_only: !rec.video_blob,
       },
     };
@@ -1040,9 +1094,9 @@
       $("vocabTabCount").textContent = state.vocab.ready ? `(${state.vocab.palabras.length})` : "";
       rebuildFlashcardDeck();
       renderVocab();
-    } else if (window.ChinoOffline && data.cues.length) {
-      const dict = await window.ChinoOffline.loadDict("/app/mandarin-dict.json").catch(() => null);
-      const palabras = window.ChinoOffline.extractVocabFromCues(data.cues, { hskMax: 6, dict });
+    } else if (window.ZimuOffline && data.cues.length && !isForeign()) {
+      const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json").catch(() => null);
+      const palabras = window.ZimuOffline.extractVocabFromCues(data.cues, { hskMax: 6, dict });
       state.vocab = { video_id: rec.id, ready: true, total: palabras.length, palabras };
       $("vocabTabCount").textContent = `(${palabras.length})`;
       rebuildFlashcardDeck();
@@ -1054,8 +1108,8 @@
     // Si es un video local o estamos sin conexion, leer directo desde IndexedDB
     const isLocalId = String(vid || "").startsWith("loc_");
     if (isLocalId || !state.serverOnline) {
-      if (window.ChinoOffline) {
-        const rec = await window.ChinoOffline.dbGetVideo(vid).catch(() => null);
+      if (window.ZimuOffline) {
+        const rec = await window.ZimuOffline.dbGetVideo(vid).catch(() => null);
         if (rec) {
           await openOfflineRecord(rec);
           return;
@@ -1069,11 +1123,12 @@
       const langParam = state.subLang === "en" ? "?lang=en" : "";
       const data = await apiGet(`/api/web/video/${encodeURIComponent(vid)}${langParam}`);
       if (state.activeVideoId !== vid) return;
+      Vistos.juntar([data.video], sendSeen);
       applyPlaybackRecord(data);
     } catch (err) {
       // Respaldo automatico a la copia sin conexion si el servidor se apago
-      if (window.ChinoOffline) {
-        const rec = await window.ChinoOffline.dbGetVideo(vid).catch(() => null);
+      if (window.ZimuOffline) {
+        const rec = await window.ZimuOffline.dbGetVideo(vid).catch(() => null);
         if (rec) {
           state.serverOnline = false;
           await openOfflineRecord(rec);
@@ -1109,6 +1164,9 @@
     document.querySelectorAll("#modeBar .mode-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === state.mode);
     });
+    document.querySelectorAll("#foreignModeBar .mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.foreignMode === state.foreignMode);
+    });
 
     renderCurrentCueBox();
     renderTranscript();
@@ -1120,6 +1178,16 @@
 
   function showTransForMode() {
     return state.mode === "completo" || state.mode === "espanol";
+  }
+
+  /** Los renglones de una línea, según lo elegido: el grande, el pinyin (en HTML) y el de abajo. */
+  function cueLines(c) {
+    const tr = cueTranslation(c);
+    if (isForeign()) {
+      if (state.foreignMode === "original") return [c.zh || tr, "", ""];
+      return state.foreignMode === "ambos" && c.zh && tr && tr !== c.zh ? [c.zh, "", tr] : [tr || c.zh, "", ""];
+    }
+    return [c.zh, showPyForMode() ? c.pyc_html || escapeHtml(c.py) : "", showTransForMode() ? tr : ""];
   }
 
   function findCueIndex(ms) {
@@ -1143,11 +1211,11 @@
     const cues = state.playback && state.playback.cues;
     if (!cues || !cues.length) return;
     const idx = state.activeCueIndex;
-    const showPy = showPyForMode();
-    const showTr = showTransForMode();
+    const v = state.playback.video;
+    const more = v.parcial ? ` · ${t("writing", v.progreso)}` : "";
 
     if (idx < 0 || !cues[idx]) {
-      $("cueCounter").textContent = t("linesCount", cues.length);
+      $("cueCounter").textContent = t("linesCount", cues.length) + more;
       $("stageZh").textContent = "···";
       $("stagePy").innerHTML = "";
       $("stageEs").textContent = "";
@@ -1159,16 +1227,14 @@
     }
 
     const c = cues[idx];
-    const tr = cueTranslation(c);
-    $("cueCounter").textContent = t("lineOf", idx + 1, cues.length, fmtDur(c.a / 1000));
-    $("stageZh").textContent = c.zh;
-    $("stagePy").innerHTML = showPy ? (c.pyc_html || escapeHtml(c.py)) : "";
-    $("stageEs").textContent = showTr ? tr : "";
-
-    $("ovZh").textContent = c.zh;
-    $("ovPy").innerHTML = showPy ? (c.pyc_html || escapeHtml(c.py)) : "";
-    $("ovEs").textContent = showTr ? tr : "";
-    $("videoOverlaySubs").classList.toggle("empty", !c.zh);
+    const [big, pinyin, below] = cueLines(c);
+    $("cueCounter").textContent = t("lineOf", idx + 1, cues.length, fmtDur(c.a / 1000)) + more;
+    for (const where of ["stage", "ov"]) {
+      $(`${where}Zh`).textContent = big;
+      $(`${where}Py`).innerHTML = pinyin;
+      $(`${where}Es`).textContent = below;
+    }
+    $("videoOverlaySubs").classList.toggle("empty", !big && !below);
   }
 
   function scrollTranscriptContainerOnly(curEl) {
@@ -1249,8 +1315,6 @@
     if (!cues || !cues.length) return;
 
     const q = ($("transcriptSearch").value || "").trim().toLowerCase();
-    const showPy = showPyForMode();
-    const showTr = showTransForMode();
 
     const matched = q
       ? cues.filter((c) => `${c.zh} ${c.py} ${c.es} ${c.en}`.toLowerCase().includes(q))
@@ -1262,16 +1326,16 @@
     }
 
     list.innerHTML = matched.map((c) => {
-      const tr = cueTranslation(c);
+      const [big, pinyin, below] = cueLines(c);
       return `
         <div class="cue-item ${c.i === state.activeCueIndex ? "active" : ""}" data-cue="${c.i}" data-seek="${c.a}">
           <div class="cue-item-head">
             <span>${fmtDur(c.a / 1000)}</span>
-            <button type="button" class="btn-link tiny" data-lookup-cue="${c.i}" title="${escapeHtml(t("inspectWords"))}">🔍</button>
+            <button type="button" class="btn-link tiny solo-chino" data-lookup-cue="${c.i}" title="${escapeHtml(t("inspectWords"))}">🔍</button>
           </div>
-          <div class="cue-item-zh">${escapeHtml(c.zh)}</div>
-          ${showPy && c.py ? `<div class="cue-item-py">${c.pyc_html || escapeHtml(c.py)}</div>` : ""}
-          ${showTr && tr ? `<div class="cue-item-es">${escapeHtml(tr)}</div>` : ""}
+          <div class="cue-item-zh">${escapeHtml(big)}</div>
+          ${pinyin ? `<div class="cue-item-py">${pinyin}</div>` : ""}
+          ${below ? `<div class="cue-item-es">${escapeHtml(below)}</div>` : ""}
         </div>
       `;
     }).join("");
@@ -1287,7 +1351,7 @@
 
   async function inspectText(text) {
     const clean = (text || "").trim();
-    if (!clean || clean === "···") return;
+    if (!clean || clean === "···" || isForeign()) return;
     const videoEl = $("videoEl");
     state.wasPlayingBeforeLookup = !videoEl.paused;
     if (!videoEl.paused) videoEl.pause();
@@ -1304,9 +1368,9 @@
           data = await apiGet(`/api/web/lookup?text=${encodeURIComponent(clean)}`);
         } catch {}
       }
-      if (!data && window.ChinoOffline) {
-        const dict = await window.ChinoOffline.loadDict("/app/mandarin-dict.json");
-        data = window.ChinoOffline.lookupWordOrChars(clean, dict);
+      if (!data && window.ZimuOffline) {
+        const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json");
+        data = window.ZimuOffline.lookupWordOrChars(clean, dict);
       }
       const hanTokens = ((data && data.tokens) || []).filter((tok) => tok.is_han);
       if (!hanTokens.length) {
@@ -1505,10 +1569,10 @@
   }
 
   async function toggleSaveOffline(vid) {
-    if (!window.ChinoOffline || !vid) return;
+    if (!window.ZimuOffline || !vid) return;
     if (state.savingOfflineIds.has(vid)) return;
     if (state.offlineMap.has(vid)) {
-      await window.ChinoOffline.dbDeleteVideo(vid);
+      await window.ZimuOffline.dbDeleteVideo(vid);
       await refreshOfflineSummaries();
       showToast(t("removedOfflineToast"));
       if (state.overview) renderLibrary(state.overview.videos || []);
@@ -1523,7 +1587,7 @@
       updateOfflineModalBtn(state.downloadModalVideo);
     }
     try {
-      await window.ChinoOffline.savePcVideoOffline(vid, {
+      await window.ZimuOffline.savePcVideoOffline(vid, {
         onProgress: (pct) => {
           state.savingOfflineIds.set(vid, pct);
           if (state.overview && !state.activeVideoId) renderLibrary(state.overview.videos || []);
@@ -1593,8 +1657,17 @@
   }
 
   // ==================== EVENTOS ====================
+  // La configuración (ajustes.js) usa lo mismo que el resto de la app
+  const ajustes = window.ZimuAjustes({
+    $, t, state, textos: I18N, escapeHtml, showToast, apiGet, apiPost, ask, loadOverview, seAbre: () => $("videoEl").pause(),
+  });
+
   function bindEvents() {
+    ajustes.conectarBotones();
+    $("askNoBtn").addEventListener("click", () => closeModal($("askModal")));
+    $("askYesBtn").addEventListener("click", () => closeModal($("askModal"), true));
     $("brandBtn").addEventListener("click", () => {
+      ajustes.cerrar();
       if (state.activeVideoId) closeVideo();
     });
     $("backToLibBtn").addEventListener("click", closeVideo);
@@ -1675,49 +1748,29 @@
 
     $("pasteBtn").addEventListener("click", async () => {
       try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          const m = text.match(/https?:\/\/\S+/);
-          $("urlInput").value = m ? m[0] : text.trim();
-          showToast(t("pastedToast"));
-        }
+        $("urlInput").value = (await navigator.clipboard.readText()).trim();
+        cleanUrlInput();
       } catch {
         $("urlInput").focus();
         showToast(t("pasteManualToast"));
       }
     });
+    $("urlInput").addEventListener("paste", () => setTimeout(cleanUrlInput, 0));
 
-    $("addForm").addEventListener("submit", async (e) => {
+    $("addForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const url = $("urlInput").value.trim();
-      if (!url) {
-        showToast(t("pasteFirstToast"));
-        $("urlInput").focus();
-        return;
-      }
-      const btn = $("addSubmitBtn");
-      btn.disabled = true;
-      try {
-        const res = await apiPost("/api/web/add", {
-          url,
-          quality: $("qualitySelect").value,
-        });
-        $("urlInput").value = "";
-        const hint = $("addHint");
-        if (res.via === "descargador") {
-          hint.style.display = "none";
-          showToast(t("dlStartedToast"));
-        } else {
-          hint.textContent = res.tip || t("queuedToast");
-          hint.style.display = "block";
-          showToast(t("queuedToast"));
-        }
-        await loadOverview();
-      } catch (err) {
-        showToast(err.message);
-      } finally {
-        btn.disabled = false;
-      }
+      const text = $("urlInput").value.trim();
+      if (text) return addVideos(text);
+      showToast(t("pasteFirstToast"));
+      $("urlInput").focus();
+    });
+
+    $("copiedAddBtn").addEventListener("click", () => addVideos(copied.map((l) => l.url).join(" ")));
+    $("copiedCloseBtn").addEventListener("click", () => closeCopied());
+    document.addEventListener("paste", (e) => {
+      if (e.target.closest("input, textarea") || state.activeVideoId) return;
+      const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+      if (offerCopied(text)) window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
     $("dlCancelBtn").addEventListener("click", async () => {
@@ -1753,7 +1806,7 @@
     $("videoGrid").addEventListener("click", async (e) => {
       const openBtn = e.target.closest("[data-open-video]");
       if (openBtn) {
-        openVideo(openBtn.dataset.openVideo, "transcript");
+        openVideo(openBtn.dataset.openVideo, "transcript", true);
         return;
       }
       const vocabBtn = e.target.closest("[data-open-vocab]");
@@ -1788,15 +1841,15 @@
       if (delBtn) {
         const vid = delBtn.dataset.deleteVideo;
         const isLocalOnly = delBtn.dataset.localOnly === "1";
-        if (!confirm(t("confirmDelete"))) return;
+        if (!(await ask(t("confirmDelete"), t("remove")))) return;
         try {
           if (isLocalOnly || !state.serverOnline) {
-            if (window.ChinoOffline) await window.ChinoOffline.dbDeleteVideo(vid);
+            if (window.ZimuOffline) await window.ZimuOffline.dbDeleteVideo(vid);
             showToast(t("removedOfflineToast"));
           } else {
             await apiPost("/api/web/videos/delete", { id: vid });
-            if (window.ChinoOffline && state.offlineMap.has(vid)) {
-              await window.ChinoOffline.dbDeleteVideo(vid).catch(() => {});
+            if (window.ZimuOffline && state.offlineMap.has(vid)) {
+              await window.ZimuOffline.dbDeleteVideo(vid).catch(() => {});
             }
             showToast(t("deletedToast"));
           }
@@ -1809,7 +1862,34 @@
 
     // Player controls
     const videoEl = $("videoEl");
-    videoEl.addEventListener("timeupdate", () => updateActiveCue(false));
+    videoEl.addEventListener("timeupdate", () => { updateActiveCue(false); noteSeen(); });
+    videoEl.addEventListener("pause", () => noteSeen({ ya: true }));
+    videoEl.addEventListener("ended", () => noteSeen({ fin: true }));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) noteSeen({ ya: true }); });
+    $("startOverBtn").addEventListener("click", () => {
+      Vistos.deNuevo(state.activeVideoId, state.serverOnline ? sendSeen : null);
+      sayResumed(0);
+      jumpToMs(0);
+    });
+    $("continueList").addEventListener("click", (e) => {
+      const open = e.target.closest("[data-open-video]"), forget = e.target.closest("[data-forget-video]");
+      if (open) openVideo(open.dataset.openVideo, "transcript", true);
+      if (!forget) return;
+      Vistos.deNuevo(forget.dataset.forgetVideo, state.serverOnline ? sendSeen : null);
+      renderLibrary((state.overview || {}).videos || []);
+    });
+    // En pausa, y un rato después de tocar o mover el mouse, el video muestra sus controles: los subtítulos suben para que no los tapen
+    const shellEl = $("videoShell");
+    let controlsTimer = 0;
+    const hideControls = () => { if (!videoEl.paused) shellEl.classList.remove("con-controles"); };
+    const showControls = () => {
+      shellEl.classList.add("con-controles");
+      clearTimeout(controlsTimer);
+      controlsTimer = setTimeout(hideControls, 3200);
+    };
+    ["loadstart", "pause", "play"].forEach((x) => videoEl.addEventListener(x, showControls));
+    ["pointermove", "pointerdown"].forEach((x) => shellEl.addEventListener(x, showControls));
+    shellEl.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hideControls(); });
     videoEl.addEventListener("seeked", () => updateActiveCue(true));
 
     $("stageZh").addEventListener("click", () => {
@@ -1832,8 +1912,23 @@
       const btn = e.target.closest(".mode-btn");
       if (!btn) return;
       state.mode = btn.dataset.mode;
-      localStorage.setItem("chinotv_mode", state.mode);
+      localStorage.setItem("zimu_mode", state.mode);
       applyStudyPrefs();
+    });
+    $("foreignModeBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".mode-btn");
+      if (!btn) return;
+      state.foreignMode = btn.dataset.foreignMode;
+      localStorage.setItem("zimu_foreign_mode", state.foreignMode);
+      applyStudyPrefs();
+    });
+    videoEl.addEventListener("error", () => { // este equipo no lo entiende: se prueba con una copia
+      const v = state.playback && state.playback.video;
+      if (!v || !state.shown || state.activeIsOffline || !videoEl.getAttribute("src") || ![3, 4].includes((videoEl.error || {}).code)) return;
+      const next = Formatos.siguiente(v.formato, state.shown.cual);
+      if (next) return showVideo(v, next);
+      $("videoMissingState").style.display = "grid";
+      $("videoMissingState").querySelector("p").textContent = t("copyFailed");
     });
 
     $("prevCueBtn").addEventListener("click", () => stepCue(-1));
@@ -1853,30 +1948,30 @@
     $("fontDownBtn").addEventListener("click", () => {
       const i = Math.max(0, sizes.indexOf(state.fontSize) - 1);
       state.fontSize = sizes[i];
-      localStorage.setItem("chinotv_size", state.fontSize);
+      localStorage.setItem("zimu_size", state.fontSize);
       applyStudyPrefs();
     });
     $("fontUpBtn").addEventListener("click", () => {
       const i = Math.min(sizes.length - 1, sizes.indexOf(state.fontSize) + 1);
       state.fontSize = sizes[i];
-      localStorage.setItem("chinotv_size", state.fontSize);
+      localStorage.setItem("zimu_size", state.fontSize);
       applyStudyPrefs();
     });
     $("toggleColorsBtn").addEventListener("click", () => {
       state.toneColors = !state.toneColors;
-      localStorage.setItem("chinotv_colors", state.toneColors ? "1" : "0");
+      localStorage.setItem("zimu_colors", state.toneColors ? "1" : "0");
       applyStudyPrefs();
     });
     $("subPlaceSwitch").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-sub-place]");
       if (!btn) return;
       state.subPlace = btn.dataset.subPlace;
-      localStorage.setItem("chinotv_sub_place_v2", state.subPlace);
+      localStorage.setItem("zimu_sub_place", state.subPlace);
       applyStudyPrefs();
     });
     $("overlayPosBtn").addEventListener("click", () => {
       state.overlayPos = state.overlayPos === "top" ? "bottom" : "top";
-      localStorage.setItem("chinotv_overlay_pos", state.overlayPos);
+      localStorage.setItem("zimu_overlay_pos", state.overlayPos);
       applyStudyPrefs();
     });
     $("fullscreenBtn").addEventListener("click", () => {
@@ -1996,13 +2091,13 @@
     });
     document.querySelectorAll("[data-srt-mode]").forEach((a) => {
       a.addEventListener("click", async (e) => {
-        if (a.dataset.localSrt !== "1" || !window.ChinoOffline || !state.downloadModalVideo) return;
+        if (a.dataset.localSrt !== "1" || !window.ZimuOffline || !state.downloadModalVideo) return;
         e.preventDefault();
         const rec = (state.playback && state.playback.video && state.playback.video.id === state.downloadModalVideo.id)
           ? { titulo: state.playback.video.titulo, cues: state.playback.cues }
-          : await window.ChinoOffline.dbGetVideo(state.downloadModalVideo.id).catch(() => null);
+          : await window.ZimuOffline.dbGetVideo(state.downloadModalVideo.id).catch(() => null);
         if (!rec || !rec.cues || !rec.cues.length) return;
-        const srt = window.ChinoOffline.buildSrtText(rec.cues, {
+        const srt = window.ZimuOffline.buildSrtText(rec.cues, {
           mode: a.dataset.srtMode,
           lang: state.dlLang,
           colors: $("srtColorsCheck").checked,
@@ -2017,37 +2112,20 @@
       });
     });
 
-    $("openTvModalBtn").addEventListener("click", () => { $("tvModal").style.display = "flex"; });
-    $("tvLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (btn) saveTranslation({ idioma_traduccion: btn.dataset.tvLang });
-    });
-    $("iaToggle").addEventListener("change", (e) => saveTranslation({ traductor_ia: e.target.checked }));
-    $("rdBtn").addEventListener("click", toggleRealDebrid);
-
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => { $(btn.dataset.closeModal).style.display = "none"; });
     });
     document.querySelectorAll(".modal-bg").forEach((bg) => {
       bg.addEventListener("click", (e) => {
-        if (e.target === bg) bg.style.display = "none";
+        if (e.target === bg) closeModal(bg);
       });
-    });
-
-    $("playlistForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await apiPost("/api/web/playlist", { playlist: $("playlistInput").value.trim() });
-        showToast(t("playlistSaved"));
-        loadOverview();
-      } catch (err) {
-        showToast(err.message);
-      }
     });
 
     // Keyboard shortcuts in Player view
     document.addEventListener("keydown", (e) => {
-      if (!state.activeVideoId) return;
+      if (e.key === "Escape" && $("askModal").style.display !== "none") return closeModal($("askModal"));
+      if (e.key === "Escape" && ajustes.abierta()) return ajustes.cerrar();
+      if (!state.activeVideoId || ajustes.abierta()) return;
       const tag = (e.target && e.target.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
 
@@ -2061,14 +2139,9 @@
         stepCue(-1);
       } else if (e.key === "d" || e.key === "D") {
         stepCue(1);
-      } else if (e.key === "1") {
-        state.mode = "completo"; localStorage.setItem("chinotv_mode", state.mode); applyStudyPrefs();
-      } else if (e.key === "2") {
-        state.mode = "pinyin"; localStorage.setItem("chinotv_mode", state.mode); applyStudyPrefs();
-      } else if (e.key === "3") {
-        state.mode = "espanol"; localStorage.setItem("chinotv_mode", state.mode); applyStudyPrefs();
-      } else if (e.key === "4") {
-        state.mode = "hanzi"; localStorage.setItem("chinotv_mode", state.mode); applyStudyPrefs();
+      } else if ("1234".includes(e.key)) {
+        const btn = $(isForeign() ? "foreignModeBar" : "modeBar").querySelectorAll(".mode-btn")[Number(e.key) - 1];
+        if (btn) btn.click();
       } else if (e.key === "Escape") {
         if ($("lookupPanel").style.display !== "none") closeLookup();
       }
@@ -2086,12 +2159,12 @@
     if (okMsg) showToast(okMsg);
     const shared = params.get("url") || params.get("text");
     if (shared) {
-      const m = shared.match(/https?:\/\/\S+/);
-      $("urlInput").value = m ? m[0] : shared;
+      $("urlInput").value = shared;
+      cleanUrlInput();
     }
 
     state.pollTimer = setInterval(() => {
-      if (state.auth.authenticated && !state.activeVideoId) loadOverview();
+      if (state.auth.authenticated && (!state.activeVideoId || $("videoEl").paused)) loadOverview();
     }, 3000);
 
     try {
@@ -2104,6 +2177,8 @@
       showAppShell();
     } catch {
       showAppShell();
+    } finally {
+      ajustes.lista(); // recién ahora la ventana de la PC saca el cartel de «Abriendo»
     }
 
     await loadOverview();

@@ -16,8 +16,8 @@ from urllib.parse import parse_qs, urlparse
 import descargador_youtube as core
 import subtitulos_helper
 
-HOST = os.environ.get("CHINOTV_DL_HOST", "127.0.0.1")
-PORT = int(os.environ.get("CHINOTV_DL_PORT", "8766"))
+HOST = os.environ.get("ZIMU_DL_HOST", "127.0.0.1")
+PORT = int(os.environ.get("ZIMU_DL_PORT", "8766"))
 USER_HOME = Path.home().resolve()
 APP_DIR = Path(__file__).resolve().parent
 LOCAL_COOKIES_FILE = APP_DIR / "cookies.txt"
@@ -25,7 +25,7 @@ LOCAL_COOKIES_FILE = APP_DIR / "cookies.txt"
 
 def _default_cookie_mode() -> str:
     """Lee el navegador preferido de config.json si el Panel de Control lo guardo."""
-    for candidate in (APP_DIR.parent / "config.json", Path(os.environ.get("CHINOTV_DATOS", "")) / "config.json"):
+    for candidate in (APP_DIR.parent / "config.json", Path(os.environ.get("ZIMU_DATOS", "")) / "config.json"):
         if candidate.is_file():
             try:
                 cfg = json.loads(candidate.read_text(encoding="utf-8"))
@@ -37,7 +37,7 @@ def _default_cookie_mode() -> str:
     return "Firefox (sesión del navegador)"
 
 QUICK_FOLDERS = [
-    ("Zimu Subtitler (Default)", core.DEFAULT_OUTPUT_DIR),
+    ("Zimu Stream (Default)", core.DEFAULT_OUTPUT_DIR),
     ("Videos", str(USER_HOME / "Videos")),
     ("Descargas", str(USER_HOME / "Downloads")),
 ]
@@ -1264,16 +1264,16 @@ def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), RequestHandler)
 
     print("=" * 62)
-    print("  Descargador de YouTube HD -> PC (Servicio local Zimu Subtitler)")
+    print("  Descargador de YouTube HD -> PC (Servicio local Zimu Stream)")
     print("=" * 62)
     print(f"  Escuchando solo en esta PC: http://{HOST}:{PORT}")
     print(f"  Carpeta por defecto: {core.DEFAULT_OUTPUT_DIR}")
-    print("  Usalo desde Zimu Subtitler Web (/app/) en tu PC o celular.")
+    print("  Usalo desde Zimu Stream Web (/app/) en tu PC o celular.")
     if HOST == "0.0.0.0":
         for iface, ip in get_local_ips():
             print(f"    - [{iface}]  http://{ip}:{PORT}")
     print("-" * 62)
-    print("  Deja esta ventana abierta (o usa Chino-TV.bat) para descargar.")
+    print("  Deja esta ventana abierta (o usa Zimu-Stream.bat) para descargar.")
     print("  Presiona Ctrl+C para detener el servidor.")
     print("=" * 62)
 

@@ -1,11 +1,16 @@
-/* Service Worker de Zimu Subtitler — permite abrir la app y ver tus videos guardados sin conexion. */
-const CACHE_NAME = "chinotv-shell-v2140";
+/* Service Worker de Zimu Stream — permite abrir la app y ver tus videos guardados sin conexion. */
+const CACHE_NAME = "zimu-25";
 const APP_SHELL = [
   "/app/",
-  "/app/styles.css?v=19",
-  "/app/offline.js?v=19",
-  "/app/app.js?v=19",
+  "/app/styles.css?v=25",
+  "/app/offline.js?v=25",
+  "/app/app.js?v=25",
+  "/app/ajustes.js?v=25",
+  "/app/enlaces.js?v=25",
+  "/app/formatos.js?v=25",
+  "/app/vistos.js?v=25",
   "/app/mandarin-dict.json",
+  "/app/logo.svg",
   "/youtube/icono-192.png",
   "/youtube/icono-512.png",
 ];
@@ -33,7 +38,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   // No cachear endpoints dinamicos de API ni streaming MP4 (los MP4 offline van a IndexedDB)
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/youtube/video/")) {
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/youtube/video/") || url.pathname.startsWith("/tv/")) {
     return;
   }
 

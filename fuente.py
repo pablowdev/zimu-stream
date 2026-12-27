@@ -53,25 +53,34 @@ def _programa(nombre):
 
 
 def ficha(url, espera=40):
-    """Que trae el archivo: {"dura", "bytes", "audio": [{"pista", "lengua", "titulo", "comun"}], "texto": [...]}"""
+    """Que trae el archivo: {"dura", "bytes", "imagen": {"tipo", "alto"}, "audio": [{"pista", "lengua", "titulo", "comun"}], "texto": [...]}"""
     p = subprocess.run([_programa("ffprobe"), "-v", "error", *_red(url), "-show_entries",
-                        "format=duration,size:stream=index,codec_type,codec_name:stream_tags=language,title:stream_disposition=default,forced,comment",
+                        "format=duration,size:stream=index,codec_type,codec_name,width,height,pix_fmt,color_transfer:stream_tags=language,title"
+                        ":stream_disposition=default,forced,comment,attached_pic",
                         "-of", "json", url], capture_output=True, timeout=espera, creationflags=SIN_VENTANA)
     d = json.loads(p.stdout.decode("utf-8", "replace") or "{}")
     if not d.get("format"):
         raise RuntimeError("no pude abrir el video: " + p.stderr.decode("utf-8", "replace").replace(url, "...")[-200:].strip())
-    out = {"dura": float(d["format"].get("duration") or 0), "bytes": int(d["format"].get("size") or 0), "audio": [], "texto": []}
+    out = {"dura": float(d["format"].get("duration") or 0), "bytes": int(d["format"].get("size") or 0), "imagen": {}, "audio": [], "texto": []}
     for s in d.get("streams", []):
         tags, disp = s.get("tags") or {}, s.get("disposition") or {}
         una = {"pista": s["index"], "lengua": (tags.get("language") or "und").lower()[:3], "titulo": tags.get("title") or "",
                "comun": bool(disp.get("default")), "tipo": s.get("codec_name") or ""}
-        if s.get("codec_type") == "audio":
+        if s.get("codec_type") == "video" and not out["imagen"] and not disp.get("attached_pic"):  # la tapa del archivo tambien es "video"
+            out["imagen"] = {"pista": s["index"], "tipo": una["tipo"], "ancho": s.get("width") or 0, "alto": s.get("height") or 0,
+                             "bits": 10 if "10" in (s.get("pix_fmt") or "") else 8, "hdr": s.get("color_transfer") in ("smpte2084", "arib-std-b67")}
+        elif s.get("codec_type") == "audio":
             una["comentario"] = bool(disp.get("comment")) or bool(re.search(r"comment|coment|descri|audio ?desc", una["titulo"], re.I))
             out["audio"].append(una)
         elif s.get("codec_type") == "subtitle" and una["tipo"] in ("subrip", "ass", "ssa", "mov_text", "webvtt", "text"):
             una["forzado"] = bool(disp.get("forced")) or bool(re.search(r"forced|forzad|sign", una["titulo"], re.I))
             out["texto"].append(una)
     return out
+
+
+def principal(f):
+    """La pista de sonido que se escucha si nadie elige otra."""
+    return next((a for a in f["audio"] if a["comun"] and not a["comentario"]), f["audio"][0] if f["audio"] else None)
 
 
 def pedazo(url, desde, largo, audio, texto=None, espera=120, ritmo=None, parar=None):

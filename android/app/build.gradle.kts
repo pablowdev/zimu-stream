@@ -15,14 +15,19 @@ kotlin {
 val appVersion = (findProperty("appVersion") as String?)
     ?: Regex("(?m)^VERSION = \"([0-9.]+)\"").find(rootDir.resolve("../server.py").readText())!!.groupValues[1]
 val updateUrl = (findProperty("updateUrl") as String?)
-    ?: "https://github.com/pablowdev/chino-tv/releases/latest/download/version.json"
+    ?: "https://github.com/pablowdev/zimu-stream/releases/latest/download/version.json"
+
+// -PappId arma la que se instala encima de las de antes de la 3.0 y las pasa a esta (Mudanza.kt)
+val appId = (findProperty("appId") as String?) ?: "stream.zimu.app"
 
 android {
-    namespace = "com.chinotv.app"
+    namespace = "stream.zimu.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.chinotv.app"
+        applicationId = appId
+        manifestPlaceholders["deAntes"] = (appId != "stream.zimu.app").toString()
+        manifestPlaceholders["entrada"] = appId + if (appId == "stream.zimu.app") ".Inicio" else ".MainActivity"
         minSdk = 24
         targetSdk = 35
         versionCode = appVersion.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10_000 + b * 100 + c }
@@ -34,10 +39,10 @@ android {
         buildConfig = true
     }
 
-    val ksPath = System.getenv("CHINOTV_KEYSTORE") ?: ""
-    val ksPass = System.getenv("CHINOTV_KEYSTORE_PASS") ?: ""
-    val keyAliasEnv = System.getenv("CHINOTV_KEY_ALIAS") ?: "chinotv"
-    val keyPassEnv = System.getenv("CHINOTV_KEY_PASS") ?: ksPass
+    val ksPath = System.getenv("ZIMU_KEYSTORE") ?: ""
+    val ksPass = System.getenv("ZIMU_KEYSTORE_PASS") ?: ""
+    val keyAliasEnv = System.getenv("ZIMU_KEY_ALIAS") ?: "zimu-stream"
+    val keyPassEnv = System.getenv("ZIMU_KEY_PASS") ?: ksPass
     val hasReleaseKey = ksPath.isNotBlank() && File(ksPath).isFile && ksPass.isNotBlank()
 
     signingConfigs {

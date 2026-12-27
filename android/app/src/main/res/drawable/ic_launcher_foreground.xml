@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El dibujo de web/logo.svg (512 x 512), en los 72 dp del medio, que son los que se ven -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
+        <path android:fillColor="#FFFFFF" android:pathData="M237,90h38v44h-38z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M109 132H403V210H365V170H147V210H109Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M168 202H346V230L275 292H237V274L291 238H168Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M109,286h294v38h-294z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M237 286H275V382C275 408 260 420 232 420H184L180 385H228C235 385 237 382 237 375Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M326 356.5C326 350.5 332.5 347 337.7 350L383.5 377.5C388.5 380.5 388.5 387.5 383.5 390.5L337.7 418C332.5 421 326 417.5 326 411.5Z" />
+    </group>
+</vector>

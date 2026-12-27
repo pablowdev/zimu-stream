@@ -13,10 +13,11 @@ import uuid
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-import subtitulos_helper
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+import instalado  # noqa: E402
+import subtitulos_helper  # noqa: E402
 
-# Quien ya tenia videos en Videos\Chino TV, el nombre anterior de la app, los sigue teniendo ahi (igual que server.py)
-DEFAULT_OUTPUT_DIR = str(next((d for d in [Path.home() / "Videos" / "Chino TV"] if d.is_dir()), Path.home() / "Videos" / "Zimu Subtitler"))
+DEFAULT_OUTPUT_DIR = str(instalado.videos_folder())
 
 QUALITY_OPTIONS = {
     "Full HD 1080p (MP4 - Recomendado)": [

@@ -1,18 +1,20 @@
 """
-Zimu Subtitler — Panel de Control único para Windows.
+Zimu Stream: la ventana del programa en Windows.
 
-Centraliza todo en una ventana simple:
-- Estado en vivo de Zimu Subtitler (127.0.0.1:7010) y del descargador HD local (127.0.0.1:8766).
-- Configuración rápida: navegador para YouTube y carpeta de videos.
-- Código QR instantáneo para vincular el celular sin escribir claves ni botones extra.
+Muestra la misma pagina que ve el celular, adentro del programa (`visor.py`), y tiene andando lo que hace falta: el servidor, las
+descargas y la conexion del celular. La configuracion tambien esta en la pagina (web/ajustes.js): ella pide y esta ventana hace.
+En una PC sin el visor de Windows la pagina se abre en el navegador, y aca queda una ventana simple con lo de la PC.
 """
 import argparse
+import contextlib
 import ctypes
+import functools
 import json
 import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -29,15 +31,17 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import actualizador  # noqa: E402
+import enlaces  # noqa: E402
+import instalado  # noqa: E402
 import qr_simple  # noqa: E402
 import tray_helper  # noqa: E402
+import visor  # noqa: E402
 import web_app  # noqa: E402
 
-DATOS = Path(os.environ.get("CHINOTV_DATOS") or str(HERE))
+DATOS = Path(os.environ.get("ZIMU_DATOS") or str(HERE))
 ADDON_PORT = int(os.environ.get("PORT", "7010"))
-DL_PORT = int(os.environ.get("CHINOTV_DL_PORT", "8766"))
+DL_PORT = int(os.environ.get("ZIMU_DL_PORT", "8766"))
 
-TRANSLATION_LANGS = {"Español": "es", "Inglés": "en"}
 COOKIE_LABELS = [
     "Firefox (sesión del navegador)",
     "Chrome (sesión del navegador)",
@@ -54,8 +58,6 @@ TEXT = "#f3f6fc"
 MUTED = "#93a1b8"
 ACCENT = "#e5484d"
 ACCENT_HOVER = "#f0555a"
-GREEN = "#3fb950"
-AMBER = "#e3b341"
 BLUE = "#58a6ff"
 
 TRYCF_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com", re.I)
@@ -68,62 +70,46 @@ UPDATE_EVERY_S = 2 * 3600
 UPDATE_RETRY_S = 15 * 60  # si no se pudo buscar: sin internet, por ejemplo
 UPDATE_IDLE_S = 5 * 60  # con la ventana abierta, cuanto tiene que llevar la PC sin tocar para actualizar
 FIXED_MAX_FAILURES = 3  # avisos fallidos a la direccion fija antes de ofrecer la del tunel, que cambia
+WEB_RETRY_MS = 1500  # si la interfaz no carga: el servidor todavia esta arrancando
+WEB_READY_MS = 8000  # lo que se espera a que la pagina diga que se armo entera
+WEB_SLOW_S = 25
+WEB_BROKEN_S = 120
+WEB_ATTEND_MS = 40
+WEB_MIN = (440, 520)
+CLIPBOARD_MS = 700
+PRIVATE_FORMATS = ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore")  # asi marcan lo que copian los que guardan claves
+VIDEO_TYPES = "*.mp4 *.m4v *.mov *.mkv *.webm *.avi *.ts *.m2ts *.wmv *.mpg *.mpeg *.flv"  # los mismos que VIDEOS, en propios.py
+PHONE_TEXTS = {  # los de la pagina estan en web/ajustes.js
+    "listo": "Listo · escaneá el código con Zimu Stream en tu celular",
+    "temporal": "Listo · este código sirve hasta que se reinicie la PC",
+    "preparando": "Preparando el código...",
+    "reintentando": "Todavía no pude preparar el código · vuelvo a probar solo",
+    "pausado": "La conexión está pausada",
+    "falta": "Falta una parte del programa: volvé a pasar el instalador",
+}
 WM_CLOSE = 0x0010
 SW_RESTORE = 9
-OLD_NAME = "Chino TV"  # hasta la 2.12.1. Los identificadores siguen siendo los de siempre: si cambian, no se actualizan las apps ya instaladas
-APP_ID = "ChinoTV.ControlPanel.App"
-APP_NAMES_KEY = "Software\\Classes\\AppUserModelId\\"
-PANEL_MUTEX_NAME = "Local\\ChinoTV_ControlPanel_SingleInstance"
+NAME = instalado.NAME
+SITE = urllib.parse.urlsplit(actualizador.SITE_URL).netloc
+PANEL_MUTEX_NAME = "Local\\ZimuStream_SingleInstance"
 _MUTEX_HANDLE = None
 
 
 def set_app_user_model_id() -> None:
-    """Le dice a Windows que esto es Zimu Subtitler: ícono propio en la barra de tareas y nombre en las notificaciones."""
+    """Le dice a Windows que esto es Zimu Stream: ícono propio en la barra de tareas y nombre en las notificaciones."""
     try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
-        register_app_name(APP_ID)
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(instalado.APP_ID)
+        instalado.register_app_name(HERE)
     except Exception:
         pass
 
 
-def register_app_name(app_id: str) -> None:
-    """Sin este nombre anotado, Windows encabeza las notificaciones con el identificador («ChinoTV.ControlPanel.App»)."""
-    import winreg
-
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, APP_NAMES_KEY + app_id) as key:
-        winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "Zimu Subtitler")
-        winreg.SetValueEx(key, "IconUri", 0, winreg.REG_SZ, str(HERE / "instalador" / "chino-tv.ico"))
-
-
-def adopt_new_name(uninstall_key: str = actualizador.REG_UNINSTALL, folders: list[Path] | None = None) -> bool:
-    """En una app instalada cuando se llamaba Chino TV, el nombre nuevo en sus accesos directos y en la lista de programas de Windows."""
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, uninstall_key, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as key:
-            if Path(winreg.QueryValueEx(key, "InstallLocation")[0]) != HERE or winreg.QueryValueEx(key, "DisplayName")[0] != OLD_NAME:
-                return False
-            if folders is None:
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as shell:
-                    folders = [Path(os.path.expandvars(winreg.QueryValueEx(shell, n)[0])) for n in ("Desktop", "Programs")]
-            for folder in folders:
-                old, new = folder / f"{OLD_NAME}.lnk", folder / "Zimu Subtitler.lnk"
-                if old.is_file() and not new.exists():
-                    old.rename(new)
-            for value in ("DisplayName", "Publisher"):
-                winreg.SetValueEx(key, value, 0, winreg.REG_SZ, "Zimu Subtitler")
-            return True
-    except OSError:
-        return False
-
-
 def find_existing_panel_hwnds() -> list[int]:
-    """Busca ventanas abiertas del Panel de Control de Zimu Subtitler (tambien las de cuando se llamaba Chino TV)."""
+    """Busca ventanas abiertas de Zimu Stream."""
     found: list[int] = []
     try:
         user32 = ctypes.windll.user32
         WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-        titles = {"Zimu Subtitler", OLD_NAME, f"{OLD_NAME} — Panel de Control"}
 
         def _cb(hwnd, _lparam):
             if not user32.IsWindowVisible(hwnd):
@@ -133,7 +119,7 @@ def find_existing_panel_hwnds() -> list[int]:
                 return True
             buf = ctypes.create_unicode_buffer(length + 1)
             user32.GetWindowTextW(hwnd, buf, length + 1)
-            if buf.value in titles:
+            if buf.value == NAME:
                 cls = ctypes.create_unicode_buffer(64)
                 user32.GetClassNameW(hwnd, cls, 64)
                 if cls.value == "TkTopLevel":
@@ -226,8 +212,16 @@ def enable_dark_titlebar(win: tk.Tk | tk.Toplevel) -> None:
         pass
 
 
+def logo_image(master: tk.Misc, side: int) -> tk.PhotoImage:
+    """El logo, del tamaño del .ico que mejor le va a la pantalla. Adentro del .ico son varios PNG."""
+    data = (HERE / instalado.ICON).read_bytes()
+    entries = (struct.unpack_from("<B7xII", data, 6 + 16 * i) for i in range(data[4]))
+    _, size, start = min(entries, key=lambda e: abs((e[0] or 256) - side))
+    return tk.PhotoImage(master=master, data=data[start:start + size])
+
+
 def apply_window_icon(win: tk.Tk | tk.Toplevel) -> None:
-    for cand in (HERE / "instalador" / "chino-tv.ico", DATOS / "instalador" / "chino-tv.ico"):
+    for cand in (HERE / "instalador" / "zimu-stream.ico", DATOS / "instalador" / "zimu-stream.ico"):
         if cand.is_file():
             try:
                 if isinstance(win, tk.Tk):
@@ -258,9 +252,7 @@ def write_config(conf: dict) -> None:
 
 
 def default_videos_folder() -> str:
-    conf = read_config()
-    old, new = (Path.home() / "Videos" / n for n in (OLD_NAME, "Zimu Subtitler"))  # igual que carpeta_por_defecto() de server.py
-    return conf.get("carpeta_videos") or str(old if old.is_dir() else new)
+    return read_config().get("carpeta_videos") or str(instalado.videos_folder())
 
 
 def probe_http_json(url: str, timeout: float = 0.6) -> dict | None:
@@ -273,45 +265,11 @@ def probe_http_json(url: str, timeout: float = 0.6) -> dict | None:
     return None
 
 
-def post_addon(path: str, body: dict | None = None, timeout: float = 25) -> dict:
-    """Un pedido al addon de esta PC. OSError o ValueError si no anda."""
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{ADDON_PORT}{path}",
-        data=json.dumps(body or {}).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read().decode("utf-8"))
-
-
-def realdebrid_texts(rd: dict) -> tuple[str, str]:
-    """(lo que dice el boton, lo que se explica al lado) segun como este la conexion con RealDebrid."""
-    if rd.get("conectado"):
-        return "Desconectar RealDebrid", "✓ RealDebrid conectado."
-    if rd.get("codigo"):
-        return "Cancelar", f"Entrá con tu cuenta en la página que se abrió y aceptá. Código: {rd['codigo']}"
-    notes = {"vencido": "El código venció. Probá de nuevo.", "cortado": "RealDebrid se desconectó. Volvé a conectarlo."}
-    return "Conectar RealDebrid", notes.get(rd.get("aviso") or "", "Opcional: si usás RealDebrid y lo conectás, esta PC escucha el video y acomoda también los más difíciles.")
-
-
-STREMIO_NOTES = {
-    "fija": "Esta dirección no cambia: se instala una sola vez. Si ya tenías otro «Zimu Subtitler» en Stremio, desinstalalo.",
-    "temporal": "Ojo: esta dirección cambia cada vez que se reinicia Zimu Subtitler. Si la tele deja de encontrar el addon, volvé a instalarlo desde acá.",
-    "esta_pc": "Este enlace sirve solo para Stremio en esta PC. Para la tele, primero tocá «Activar conexión celular» y volvé a abrir esta ventana.",
-}
-
-
-def stremio_link(addon: dict | None, tunnel_url: str | None, token: str) -> tuple[str, str]:
-    """(enlace para instalar en Stremio, tipo de direccion). Si el servidor tiene una direccion fija va esa: la del
-    tunel cambia en cada arranque y la tele se quedaria sin addon."""
-    if addon and addon.get("install_url") and (addon.get("direccion") == "fija" or not tunnel_url):
-        return addon["install_url"], addon.get("direccion") or "esta_pc"
-    if tunnel_url:
-        manifest, kind = f"{tunnel_url}/t/{token}/stremio/manifest.json", "temporal"
-    else:
-        manifest, kind = f"http://127.0.0.1:{ADDON_PORT}/stremio/manifest.json", "esta_pc"
-    return "https://web.stremio.com/#/addons?addon=" + urllib.parse.quote(manifest, safe=""), kind
+def stremio_link(fixed_url: str, tunnel_url: str | None, key: str) -> tuple[str, str]:
+    """(enlace para instalar en Stremio, tipo de direccion). La fija sirve siempre; la del tunel cambia en cada arranque."""
+    base, kind = (fixed_url, "fija") if fixed_url else (tunnel_url, "temporal")
+    manifest = f"{base}/t/{key}/stremio/manifest.json" if base and key else f"http://127.0.0.1:{ADDON_PORT}/stremio/manifest.json"
+    return "https://web.stremio.com/#/addons?addon=" + urllib.parse.quote(manifest, safe=""), kind if base and key else "esta_pc"
 
 
 def is_port_open(port: int) -> bool:
@@ -326,7 +284,7 @@ def find_cloudflared() -> str | None:
     for local_cand in (
         HERE / "herramientas" / "cloudflared.exe",
         DATOS / "herramientas" / "cloudflared.exe",
-        Path(os.environ.get("LOCALAPPDATA", "")) / "ChinoTV" / "herramientas" / "cloudflared.exe",
+        instalado.programs_folder() / instalado.ID / "herramientas" / "cloudflared.exe",
     ):
         if local_cand.is_file():
             return str(local_cand)
@@ -366,7 +324,7 @@ def announce_tunnel(fixed_url: str, key: str, tunnel_url: str) -> bool:
         f"{fixed_url}/aca-estoy",
         data=json.dumps({"tunel": tunnel_url}).encode("utf-8"),
         # Cloudflare rechaza al cliente de Python si se presenta con su nombre
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "ChinoTV"},
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "ZimuStream"},
         method="PUT",
     )
     try:
@@ -399,22 +357,10 @@ def run_server_task(name: str) -> bool:
         return False
 
 
-def find_python_for_downloader() -> str:
-    """Usa el venv de Zimu Subtitler si existe (trae zhconv); si no, Python del sistema."""
+def find_python() -> str:
+    """El Python de Zimu Stream, que trae todo lo que hace falta."""
     venv_py = HERE / "venv" / "Scripts" / "python.exe"
-    if venv_py.is_file():
-        return str(venv_py)
-    py314 = Path(r"C:\Python314\python.exe")
-    if py314.is_file():
-        return str(py314)
-    return shutil.which("python") or sys.executable
-
-
-def find_python_for_addon() -> str:
-    venv_py = HERE / "venv" / "Scripts" / "python.exe"
-    if venv_py.is_file():
-        return str(venv_py)
-    return sys.executable
+    return str(venv_py) if venv_py.is_file() else sys.executable
 
 
 def kill_proc(proc: subprocess.Popen | None) -> None:
@@ -429,24 +375,22 @@ def kill_proc(proc: subprocess.Popen | None) -> None:
             pass
 
 
-def draw_qr_on_canvas(canvas: tk.Canvas, url: str, pad: int = 12) -> None:
+qr_matrix = functools.lru_cache(maxsize=4)(qr_simple.make_qr_matrix)  # se vuelve a dibujar cada vez que cambia el tamaño
+
+
+def draw_qr_on_canvas(canvas: tk.Canvas, url: str, pad: int = 12, side: int = 0) -> None:
+    """El codigo QR en un cuadrado blanco de `side` puntos, en el medio del lugar que haya (sin `side`, lo ocupa todo)."""
     canvas.delete("all")
-    w = int(canvas["width"])
-    h = int(canvas["height"])
-    canvas.create_rectangle(0, 0, w, h, fill="#ffffff", outline="")
+    w, h = (canvas.winfo_width(), canvas.winfo_height()) if side else (int(canvas["width"]), int(canvas["height"]))
+    side = side or min(w, h)
+    left, top = (w - side) // 2, (h - side) // 2
     if not url:
-        canvas.create_text(w // 2, h // 2, text="Preparando QR...", fill="#334155", font=("Segoe UI", 10))
         return
-    try:
-        matrix = qr_simple.make_qr_matrix(url)
-    except Exception as exc:
-        canvas.create_text(w // 2, h // 2, text=str(exc), fill="#b91c1c", width=w - 20, font=("Segoe UI", 9))
-        return
+    canvas.create_rectangle(left, top, left + side, top + side, fill="#ffffff", outline="")
+    matrix = qr_matrix(url)
     n = len(matrix)
-    cell = max(2, (min(w, h) - pad * 2) // n)
-    qr_px = cell * n
-    ox = (w - qr_px) // 2
-    oy = (h - qr_px) // 2
+    cell = max(2, (side - pad * 2) // n)
+    ox, oy = (w - cell * n) // 2, (h - cell * n) // 2
     for r, row in enumerate(matrix):
         y0 = oy + r * cell
         for c, dark in enumerate(row):
@@ -455,8 +399,22 @@ def draw_qr_on_canvas(canvas: tk.Canvas, url: str, pad: int = 12) -> None:
                 canvas.create_rectangle(x0, y0, x0 + cell, y0 + cell, fill="#0b0f17", outline="")
 
 
-class ChinoTVPanel:
-    renamed = False  # si recien ahora toma el nombre nuevo
+def qr_rows(url: str) -> list[str] | None:
+    """El codigo QR para que lo dibuje la pagina: un renglon de unos y ceros por fila."""
+    return ["".join("01"[bool(dark)] for dark in row) for row in qr_matrix(url)] if url else None
+
+
+class ZimuPanel:
+    renamed = ""  # el nombre que tenia hasta ahora, si recien toma el nuevo
+    web: visor.WebPane | None = None  # la interfaz, mientras la ventana esta abierta
+    web_works = False  # si esta PC puede mostrarla adentro del programa
+    web_ready = False  # si ya cargo
+    web_playing = False  # si hay un video reproduciendose ahi
+    plain: tk.Frame | None = None  # la ventana simple, donde no se puede mostrar la pagina
+    updating = False
+    _told = ""  # lo ultimo que se le conto a la pagina
+    _want_settings = False  # la pagina tiene que abrirse en la configuracion
+    _clipboard_seen = 0
 
     def __init__(
         self,
@@ -466,7 +424,7 @@ class ChinoTVPanel:
         start_minimized: bool = False,
     ) -> None:
         self.root = root
-        self.root.title("Zimu Subtitler")
+        self.root.title("Zimu Stream")
         self.root.configure(bg=BG)
         apply_window_icon(self.root)
 
@@ -484,9 +442,11 @@ class ChinoTVPanel:
         self.tunnel_control: str = ""
         self._tunnel_failures: int = 0
         self._tunnel_dead_checks: int = 0
-        self.last_qr_url: str = ""
         self._tray_hint_shown: bool = False
         self._quitting: bool = False
+        self._zoomed: bool = False
+        self.phone_link: str = ""
+        self.web_works = visor.runtime_dll() is not None
 
         conf = read_config()
         self.app_version: str = actualizador.installed_version(HERE)
@@ -495,7 +455,8 @@ class ChinoTVPanel:
         self._update_busy: bool = False
         self._update_next: float = time.monotonic() + UPDATE_FIRST_S
         self._start_reported: bool = False
-        self.renamed = adopt_new_name()
+        with contextlib.suppress(OSError):
+            self.renamed = instalado.catch_up(HERE, self.app_version)
         self.fixed_url: str = str(conf.get("direccion_fija") or "").rstrip("/")
         self.fixed_key: str = str(conf.get("clave_direccion_fija") or "")
         self.fixed_target: str | None = None  # el tunel al que lleva ahora la direccion fija
@@ -503,79 +464,79 @@ class ChinoTVPanel:
         self.keep_awake = tray_helper.KeepAwakeController()
         self.keep_awake.set_enabled(bool(conf.get("mantener_despierta", False)))
 
-        self.cookie_var = tk.StringVar(value=self._load_cookie_mode())
-        self.folder_var = tk.StringVar(value=default_videos_folder())
-        self.autostart_var = tk.BooleanVar(value=tray_helper.is_autostart_enabled())
-        self.lang_var = tk.StringVar(value="Español")
-        self.ia_var = tk.BooleanVar(value=True)
-        self.ia_text_var = tk.StringVar(value="")
-        self.url_var = tk.StringVar(value="")
-        self.qr_caption_var = tk.StringVar(value="Preparando código QR para tu celular...")
+        if auto_start_services and not conf.get("carpeta_videos") and not is_port_open(ADDON_PORT):
+            instalado.move_videos()  # antes de abrir el servidor y el descargador: miran esa carpeta al arrancar
+        self.cookie_mode: str = self._load_cookie_mode()
+        self.splash_var = tk.StringVar(value="")
 
-        self._build_ui()
+        self._build_app_page()
+        if not self.web_works:
+            self._build_plain_page()
         self._fit_window()
         enable_dark_titlebar(self.root)
-        self._refresh_awake_ui()
 
         icon_file = self._find_icon_path()
         self.tray = tray_helper.WindowsTrayIcon(
             icon_path=icon_file,
-            tooltip="Zimu Subtitler · Activo",
+            tooltip="Zimu Stream · Activo",
             on_open_panel=lambda: self.root.after(0, self._restore_from_tray),
-            on_open_browser=lambda: self.root.after(0, self._open_local_web),
-            on_toggle_awake=lambda: self.root.after(0, self._toggle_keep_awake),
+            on_open_settings=lambda: self.root.after(0, self._restore_from_tray, True),
+            on_open_browser=lambda: self.root.after(0, self._open_in_browser),
+            on_toggle_awake=lambda: self.root.after(0, lambda: self._set_keep_awake(not self.keep_awake.active)),
             is_awake_fn=lambda: self.keep_awake.active,
             on_quit=lambda: self.root.after(0, self._quit_app),
         )
         self.tray_ready = self.tray.start()
         self._update_tray_tooltip()
 
+        self._show_page(self.plain or self.app_page)
         if start_minimized and self.tray_ready:
             self.root.withdraw()
+        elif self.web_works:
+            self.root.after(50, self._show_app)
 
         if auto_start_services:
             self._ensure_services_running()
-            self._start_tunnel_auto()
-        if auto_open_browser and not start_minimized:
+            self._start_tunnel()
+        if auto_open_browser and not start_minimized and not self.web_works:
             threading.Thread(target=self._wait_and_open_browser, daemon=True).start()
         self._poll_status()
+        self._watch_clipboard()
         self._check_tunnel()
         if auto_start_services and actualizador.enabled(HERE, conf):
             self._check_updates()
         self.root.protocol("WM_DELETE_WINDOW", self._on_window_close)
 
+    @property
+    def folder(self) -> str:
+        return default_videos_folder()
+
     def _find_icon_path(self) -> Path | None:
-        for cand in (HERE / "instalador" / "chino-tv.ico", DATOS / "instalador" / "chino-tv.ico"):
+        for cand in (HERE / "instalador" / "zimu-stream.ico", DATOS / "instalador" / "zimu-stream.ico"):
             if cand.is_file():
                 return cand
         return None
 
     def _ensure_services_running(self) -> None:
-        """Arranca Zimu Subtitler y el descargador HD automáticamente si todavía no están andando."""
+        """Arranca Zimu Stream y el descargador HD automáticamente si todavía no están andando."""
         if not is_port_open(ADDON_PORT):
-            self._start_addon_if_needed(silent=True)
+            self._start_addon_if_needed()
         if not is_port_open(DL_PORT):
-            self._start_downloader_silent()
+            self._start_downloader()
 
-    def _start_downloader_silent(self) -> None:
-        if self.dl_proc and self.dl_proc.poll() is None:
-            return
-        py = find_python_for_downloader()
+    def _start_downloader(self) -> None:
         script = HERE / "descargador" / "servidor_movil.py"
-        if not script.is_file():
+        if not script.is_file() or (self.dl_proc and self.dl_proc.poll() is None):
             return
-        env = os.environ.copy()
-        env["CHINOTV_DL_HOST"] = "127.0.0.1"
-        env["CHINOTV_DL_PORT"] = str(DL_PORT)
-        env["CHINOTV_DATOS"] = str(DATOS)
+        env = {**os.environ, "ZIMU_DL_HOST": "127.0.0.1", "ZIMU_DL_PORT": str(DL_PORT), "ZIMU_DATOS": str(DATOS)}
         try:
             self.dl_proc = subprocess.Popen(
-                [py, str(script)],
+                [find_python(), str(script)],
                 cwd=str(script.parent),
                 env=env,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-        except Exception:
+        except OSError:
             pass
 
     def _wait_and_open_browser(self, timeout_s: float = 15.0) -> None:
@@ -590,244 +551,154 @@ class ChinoTVPanel:
         return max(1, int(round(px * self.dpi_scale)))
 
     def _fit_window(self) -> None:
-        self.root.update_idletasks()
-        req_w = max(self._s(880), self.root.winfo_reqwidth() + self._s(24))
-        req_h = max(self._s(580), self.root.winfo_reqheight() + self._s(20))
-        scr_w = self.root.winfo_screenwidth()
-        scr_h = self.root.winfo_screenheight()
-        w = min(req_w, max(640, scr_w - 60))
-        h = min(req_h, max(480, scr_h - 80))
-        x = max(0, (scr_w - w) // 2)
-        y = max(0, (scr_h - h) // 2)
+        """La pagina se acomoda sola a cualquier tamaño. La ventana simple no: no se puede achicar tanto como para cortarla y, en una
+        pantalla donde no entraria, se achica todo un poco."""
+        room_w = self.root.winfo_screenwidth() - self._s(16)
+        room_h = self.root.winfo_screenheight() - self._s(84)  # la barra de Windows y el titulo de la ventana
+        need_w, need_h = (self._s(n) for n in WEB_MIN)
+        if self.plain:
+            need_w, need_h = self._plain_size()
+            shrink = min(room_w / need_w, room_h / need_h)
+            if shrink < 0.99:
+                self.dpi_scale *= shrink
+                self.root.tk.call("tk", "scaling", self.dpi_scale * 96 / 72)
+                self.plain.destroy()
+                self._build_plain_page()
+                need_w, need_h = self._plain_size()
+        want_w, want_h = (need_w, need_h) if self.plain else (self._s(1180), self._s(780))
+        w, h = max(need_w, min(want_w, room_w - self._s(40))), max(need_h, min(want_h, room_h - self._s(20)))
+        x = max(0, (self.root.winfo_screenwidth() - w) // 2)
+        y = max(0, (room_h - h) // 2)
+        self.root.minsize(min(need_w, room_w), min(need_h, room_h))
         self.root.geometry(f"{w}x{h}+{x}+{y}")
-        self.root.minsize(min(w, self._s(820)), min(h, self._s(540)))
 
     def _load_cookie_mode(self) -> str:
         saved = (read_config().get("descargador") or {}).get("cookie_mode")
         return saved if saved in COOKIE_LABELS else COOKIE_LABELS[0]
 
-    def _build_ui(self) -> None:
+    def _build_app_page(self) -> None:
+        """La interfaz de Zimu Stream, que ocupa toda la ventana. Hasta que carga, la tapa un cartel."""
+        self.app_page = tk.Frame(self.root, bg=BG)
+        self.web_area = tk.Frame(self.app_page, bg=BG)
+        self.web_area.place(relwidth=1, relheight=1)
+        self.web_area.bind("<Configure>", lambda e: self.web and self.web.resize(e.width, e.height))
+        self.splash = tk.Frame(self.app_page, bg=BG)
+        self.splash.place(relwidth=1, relheight=1)
+        middle = tk.Frame(self.splash, bg=BG)
+        middle.place(relx=0.5, rely=0.46, anchor="center")
+        self.logos = [logo_image(self.root, self._s(n)) for n in (64, 32)]  # tk no los guarda: sin esto desaparecen
+        tk.Label(middle, image=self.logos[0], bg=BG).pack()
+        tk.Label(middle, textvariable=self.splash_var, bg=BG, fg=MUTED, font=("Segoe UI", 11), wraplength=self._s(400)).pack(pady=(self._s(16), 0))
+
+    def _build_plain_page(self) -> None:
+        """Lo de esta PC, donde la pagina se abre en el navegador. Lo que cambia de tamaño con la ventana es el QR."""
+        s = self._s
         style = ttk.Style(self.root)
-        try:
+        with contextlib.suppress(tk.TclError):
             style.theme_use("clam")
-        except Exception:
-            pass
         style.configure(
-            "Dark.TCombobox",
-            fieldbackground="#0d131f",
-            background=CARD_2,
-            foreground=TEXT,
-            arrowcolor=TEXT,
-            bordercolor=BORDER,
-            lightcolor=BORDER,
-            darkcolor=BORDER,
-            padding=4,
+            "Dark.TCombobox", fieldbackground="#0d131f", background=CARD_2, foreground=TEXT, arrowcolor=TEXT, bordercolor=BORDER,
+            lightcolor=BORDER, darkcolor=BORDER, padding=4,
         )
-        style.map(
-            "Dark.TCombobox",
-            fieldbackground=[("readonly", "#0d131f"), ("focus", "#0d131f")],
-            foreground=[("readonly", TEXT), ("focus", TEXT)],
-            selectbackground=[("readonly", "#0d131f")],
-            selectforeground=[("readonly", TEXT)],
-            background=[("active", "#28354e"), ("readonly", CARD_2)],
-        )
-        self.root.option_add("*TCombobox*Listbox*Background", "#0d131f")
-        self.root.option_add("*TCombobox*Listbox*Foreground", TEXT)
-        self.root.option_add("*TCombobox*Listbox*selectBackground", ACCENT)
-        self.root.option_add("*TCombobox*Listbox*selectForeground", "#ffffff")
+        style.map("Dark.TCombobox", fieldbackground=[("readonly", "#0d131f")], foreground=[("readonly", TEXT)],
+                  selectbackground=[("readonly", "#0d131f")], selectforeground=[("readonly", TEXT)], background=[("active", "#28354e")])
+        self.cookie_var = tk.StringVar(value=self.cookie_mode)
+        self.folder_var = tk.StringVar()
+        self.awake_var, self.start_var, self.dl_var = (tk.BooleanVar() for _ in range(3))
+        self.qr_caption_var = tk.StringVar()
+        self.plain_qr = ""
 
-        wrap = tk.Frame(self.root, bg=BG, padx=self._s(20), pady=self._s(16))
-        wrap.pack(fill=tk.BOTH, expand=True)
-
-        # Header
+        wrap = self.plain = tk.Frame(self.root, bg=BG, padx=s(20), pady=s(16))
         head = tk.Frame(wrap, bg=BG)
-        head.pack(fill=tk.X, pady=(0, self._s(12)))
-
-        brand = tk.Frame(head, bg=BG)
-        brand.pack(side=tk.LEFT)
-        badge = tk.Label(
-            brand, text="中", bg=ACCENT, fg="#ffffff",
-            font=("Microsoft YaHei", 13, "bold"), width=3, pady=3,
-        )
-        badge.pack(side=tk.LEFT, padx=(0, self._s(10)))
-        tk.Label(brand, text="Zimu Subtitler", bg=BG, fg=TEXT, font=("Segoe UI", 14, "bold")).pack(side=tk.LEFT)
-
-        pills = tk.Frame(wrap, bg=BG)
-        pills.pack(fill=tk.X, pady=(0, self._s(14)))
-
-        self.pill_web = self._make_pill(pills, "● Zimu Subtitler: iniciando...")
-        self.pill_dl = self._make_pill(pills, "● Descargador HD: revisando...")
-        self.pill_tunnel = self._make_pill(pills, "● Celular: preparando...")
-        self.pill_awake = self._make_pill(pills, "🌙 Suspensión normal")
+        head.pack(fill=tk.X, pady=(0, s(12)))
+        tk.Label(head, image=self.logos[1], bg=BG).pack(side=tk.LEFT, padx=(0, s(10)))
+        tk.Label(head, text="Zimu Stream", bg=BG, fg=TEXT, font=("Segoe UI", 14, "bold")).pack(side=tk.LEFT)
+        self.open_btn = self._btn(head, "▶  Abrir en el navegador", self._show_app, bg=ACCENT, fg="#ffffff", bold=True, pady=8, size=12)
+        self.open_btn.pack(side=tk.RIGHT, padx=(s(24), 0))
 
         # Pie: va antes que las columnas para que no quede afuera en pantallas chicas
         foot = tk.Frame(wrap, bg=BG)
-        foot.pack(side=tk.BOTTOM, fill=tk.X, pady=(self._s(10), 0))
-        self.version_lbl = tk.Label(foot, text=f"Versión {self.app_version}", bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        foot.pack(side=tk.BOTTOM, fill=tk.X, pady=(s(10), 0))
+        self.version_lbl = tk.Label(foot, bg=BG, fg=MUTED, font=("Segoe UI", 9))
         self.version_lbl.pack(side=tk.LEFT)
         self.update_btn = self._link(foot, "Actualizar ahora", self._install_update)
-        self._link(foot, "Página de descarga (PC y Android)", lambda: webbrowser.open(actualizador.SITE_URL)).pack(side=tk.RIGHT)
+        self._link(foot, SITE, lambda: webbrowser.open(actualizador.SITE_URL)).pack(side=tk.RIGHT)
 
-        # Two-column body
         body = tk.Frame(wrap, bg=BG)
         body.pack(fill=tk.BOTH, expand=True)
-        body.columnconfigure(0, weight=11, uniform="col")
-        body.columnconfigure(1, weight=10, uniform="col")
         body.rowconfigure(0, weight=1)
+        left, right = (tk.Frame(body, bg=CARD, highlightbackground=BORDER, highlightthickness=1, padx=s(16), pady=s(12)) for _ in range(2))
+        for column, card in enumerate((left, right)):
+            body.columnconfigure(column, weight=1, uniform="col")
+            card.grid(row=0, column=column, sticky="nsew", padx=(0, s(10)) if column == 0 else (s(10), 0))
 
-        # Left column: Configuración
-        left = tk.Frame(
-            body, bg=CARD, highlightbackground=BORDER, highlightthickness=1,
-            padx=self._s(16), pady=self._s(14),
-        )
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, self._s(10)))
-
-        tk.Label(left, text="Configuración", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, self._s(10)))
-
-        # YouTube browser session
-        tk.Label(left, text="Navegador para YouTube", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w")
+        tk.Label(left, text="Esta PC", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, s(6)))
+        for text, var, act in (
+            ("Mantener la PC despierta", self.awake_var, self._set_keep_awake),
+            ("Abrir Zimu Stream al prender la PC", self.start_var, self._set_autostart),
+            ("Descargas en alta calidad", self.dl_var, lambda _on: self._toggle_downloader()),
+        ):
+            tk.Checkbutton(
+                left, text=text, variable=var, command=lambda act=act, var=var: act(var.get()), bg=CARD, fg=TEXT, selectcolor=BG,
+                activebackground=CARD, activeforeground=TEXT, font=("Segoe UI", 9), padx=0, pady=s(2),
+            ).pack(anchor="w")
+        tk.Label(left, text="Navegador para YouTube", bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(anchor="w", pady=(s(10), s(3)))
         cb = ttk.Combobox(left, textvariable=self.cookie_var, values=COOKIE_LABELS, state="readonly", style="Dark.TCombobox")
-        cb.pack(fill=tk.X, pady=(self._s(4), self._s(12)))
-        cb.bind("<<ComboboxSelected>>", lambda _e: self._save_cookie_mode())
+        cb.pack(fill=tk.X)
+        cb.bind("<<ComboboxSelected>>", lambda _e: self._save_cookie_mode(self.cookie_var.get()))
+        tk.Label(left, text="Carpeta de videos", bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(anchor="w", pady=(s(10), s(3)))
+        self._note(left, bg=CARD, textvariable=self.folder_var).pack(fill=tk.X)
+        row = tk.Frame(left, bg=CARD)
+        row.pack(fill=tk.X, pady=(s(6), 0))
+        self._btn(row, "Abrir", self._open_folder).pack(side=tk.LEFT)
+        self._btn(row, "Cambiar", self._choose_folder).pack(side=tk.LEFT, padx=s(6))
 
-        # Videos folder
-        tk.Label(left, text="Carpeta de videos", bg=CARD, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w")
-        f_row = tk.Frame(left, bg=CARD)
-        f_row.pack(fill=tk.X, pady=(self._s(4), self._s(12)))
-        self._btn(f_row, "Abrir", self._open_folder, bg=CARD_2).pack(side=tk.RIGHT)
-        self._btn(f_row, "Cambiar", self._choose_folder, bg=CARD_2).pack(side=tk.RIGHT, padx=(self._s(6), self._s(4)))
-        tk.Entry(
-            f_row, textvariable=self.folder_var, bg="#0d131f", fg=TEXT, insertbackground=TEXT, relief=tk.FLAT,
-            highlightbackground=BORDER, highlightthickness=1, font=("Segoe UI", 9),
-        ).pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=self._s(4))
-
-        # Energía y segundo plano (mantener PC despierta + inicio automático con Windows)
-        power_box = tk.Frame(
-            left, bg=CARD_2, highlightbackground=BORDER, highlightthickness=1,
-            padx=self._s(12), pady=self._s(10),
-        )
-        power_box.pack(fill=tk.X, pady=(0, self._s(10)))
-        tk.Label(power_box, text="Energía y segundo plano", bg=CARD_2, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w")
-
-        self.awake_btn = self._btn(
-            power_box,
-            "☀ Mantener PC despierta: Apagado",
-            self._toggle_keep_awake,
-            bg=CARD,
-            fg=TEXT,
-            bold=True,
-            pady=6,
-        )
-        self.awake_btn.pack(fill=tk.X, pady=(self._s(6), self._s(4)))
-
-        tk.Label(
-            power_box,
-            text="Evita que la PC se suspenda para seguir usando el celular (el monitor sí se puede apagar).",
-            bg=CARD_2, fg=MUTED, font=("Segoe UI", 8), wraplength=self._s(340), justify="left",
-        ).pack(anchor="w", pady=(0, self._s(6)))
-
-        tk.Checkbutton(
-            power_box,
-            text="Iniciar Zimu Subtitler al encender la PC (en segundo plano)",
-            variable=self.autostart_var,
-            command=self._toggle_autostart,
-            bg=CARD_2, fg=TEXT, selectcolor=BG, activebackground=CARD_2, activeforeground=TEXT,
-            font=("Segoe UI", 9),
-        ).pack(anchor="w")
-
-        # Downloader service toggle + main buttons
-        svc_row = tk.Frame(left, bg=CARD)
-        svc_row.pack(fill=tk.X, pady=(self._s(2), self._s(8)))
-        self.dl_btn = self._btn(svc_row, "Prender descargador HD", self._toggle_downloader, bg=CARD_2)
-        self.dl_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, self._s(6)))
-        self.web_btn = self._btn(svc_row, "Iniciar Zimu Subtitler", self._start_addon_if_needed, bg=CARD_2)
-        self.web_btn.pack(side=tk.LEFT, fill=tk.X, expand=True)
-
-        self._btn(left, "Abrir Zimu Subtitler en esta PC", self._open_local_web, bg=ACCENT, fg="#ffffff", bold=True, pady=7).pack(
-            fill=tk.X, pady=(self._s(4), self._s(6))
-        )
-        self._btn(left, "📺 Conectar Stremio en la TV", self._open_stremio_dialog, bg=CARD_2, pady=6).pack(fill=tk.X)
-
-        # Right column: QR & Phone access
-        right_col = tk.Frame(body, bg=BG)
-        right_col.grid(row=0, column=1, sticky="nsew", padx=(self._s(10), 0))
-        right = tk.Frame(
-            right_col, bg=CARD, highlightbackground=BORDER, highlightthickness=1,
-            padx=self._s(16), pady=self._s(10),
-        )
-        right.pack(fill=tk.BOTH, expand=True)
-
-        tk.Label(right, text="Conectar tu celular", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, self._s(6)))
-
-        qr_px = self._s(192)
-        qr_frame = tk.Frame(right, bg="#ffffff", padx=4, pady=4)
-        qr_frame.pack(pady=(0, self._s(6)))
-        self.qr_canvas = tk.Canvas(qr_frame, width=qr_px, height=qr_px, bg="#ffffff", highlightthickness=0)
-        self.qr_canvas.pack()
-
-        tk.Label(
-            right, textvariable=self.qr_caption_var, bg=CARD, fg=MUTED,
-            font=("Segoe UI", 9), wraplength=self._s(340), justify="center",
-        ).pack(pady=(0, self._s(6)))
-
-        action_row = tk.Frame(right, bg=CARD)
-        action_row.pack(fill=tk.X, pady=(0, self._s(8)))
-        self.tunnel_btn = self._btn(
-            action_row,
-            "Preparando conexión...",
-            self._toggle_tunnel,
-            bg="#1f3b5c",
-            fg="#ffffff",
-            bold=True,
-            pady=6,
-        )
-        self.tunnel_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, self._s(6)))
-        self.copy_btn = self._btn(action_row, "Copiar enlace", self._copy_url, bg=CARD_2, pady=6)
+        tk.Label(right, text="Conectá tu celular", bg=CARD, fg=TEXT, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, s(8)))
+        self._btn(right, "Cambiar el código", self._change_access_code).pack(side=tk.BOTTOM, fill=tk.X)
+        row = tk.Frame(right, bg=CARD)
+        row.pack(side=tk.BOTTOM, fill=tk.X, pady=(0, s(8)))
+        self.copy_btn = self._btn(row, "Copiar enlace", self._copy_url, pady=6)
         self.copy_btn.pack(side=tk.RIGHT)
-        self._btn(right, "Cambiar código QR (desconecta los celulares)", self._change_access_code, bg=CARD_2).pack(
-            fill=tk.X, pady=(0, self._s(8))
-        )
+        self.tunnel_btn = self._btn(row, "Pausar conexión", self._toggle_tunnel, bold=True, pady=6)
+        self.tunnel_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, s(6)))
+        self._note(right, bg=CARD, size=9, justify="center", anchor="center", textvariable=self.qr_caption_var).pack(side=tk.BOTTOM, fill=tk.X, pady=s(7))
+        self.qr_canvas = tk.Canvas(right, width=s(190), height=s(190), bg=CARD, highlightthickness=0)
+        self.qr_canvas.pack(fill=tk.BOTH, expand=True)
+        self.qr_canvas.bind("<Configure>", lambda _e: self._draw_qr())
 
-        tk.Label(
-            right,
-            text="Escaneá el QR desde la app de Android o la cámara del celular.\nAl cerrar esta ventana, Zimu Subtitler sigue activo en el ícono 中 junto al reloj.",
-            bg=CARD, fg=MUTED, font=("Segoe UI", 8), wraplength=self._s(340), justify="center",
-        ).pack(side=tk.BOTTOM, pady=(self._s(6), 0))
+    def _plain_size(self) -> tuple[int, int]:
+        """Lo que necesita la ventana simple con los textos mas largos que puede llegar a mostrar."""
+        self._show_plain({"celular": {"estado": "pausado"}, "despierta": False, "inicio": False, "descargador": "apagado",
+                          "carpeta": "Una carpeta con un nombre largo\\" * 3, "version": "10.10.10", "nueva": "10.10.10"})
+        self.qr_caption_var.set(max(PHONE_TEXTS.values(), key=len))
+        self.root.update_idletasks()
+        return self.plain.winfo_reqwidth(), self.plain.winfo_reqheight()
 
-        # Traducción: idioma en la tele e inteligencia artificial. Los ajustes los guarda el addon, que es el que traduce
-        trans = tk.Frame(
-            right_col, bg=CARD, highlightbackground=BORDER, highlightthickness=1,
-            padx=self._s(16), pady=self._s(8),
-        )
-        trans.pack(fill=tk.X, pady=(self._s(8), 0))
-        lang_row = tk.Frame(trans, bg=CARD)
-        lang_row.pack(fill=tk.X)
-        tk.Label(lang_row, text="Traducción en la tele y en Anki", bg=CARD, fg=TEXT, font=("Segoe UI", 9)).pack(side=tk.LEFT)
-        lang_cb = ttk.Combobox(
-            lang_row, textvariable=self.lang_var, values=list(TRANSLATION_LANGS), state="readonly", width=9, style="Dark.TCombobox",
-        )
-        lang_cb.pack(side=tk.RIGHT)
-        lang_cb.bind("<<ComboboxSelected>>", lambda _e: self._save_translation(idioma_traduccion=TRANSLATION_LANGS[self.lang_var.get()]))
-        tk.Checkbutton(
-            trans,
-            text="Traducir con inteligencia artificial en esta PC",
-            variable=self.ia_var,
-            command=lambda: self._save_translation(traductor_ia=bool(self.ia_var.get())),
-            bg=CARD, fg=TEXT, selectcolor=BG, activebackground=CARD, activeforeground=TEXT,
-            font=("Segoe UI", 9), padx=0,
-        ).pack(anchor="w", pady=(self._s(4), 0))
-        tk.Label(
-            trans, textvariable=self.ia_text_var, height=2, anchor="nw",
-            bg=CARD, fg=MUTED, font=("Segoe UI", 8), wraplength=self._s(340), justify="left",
-        ).pack(anchor="w", fill=tk.X)
+    def _show_plain(self, state: dict) -> None:
+        phone = state["celular"]["estado"]
+        self.awake_var.set(state["despierta"])
+        self.start_var.set(state["inicio"])
+        self.dl_var.set(state["descargador"] != "apagado")
+        self.folder_var.set(state["carpeta"])
+        self.qr_caption_var.set(PHONE_TEXTS[phone])
+        self.copy_btn.configure(state=tk.NORMAL if self.phone_link else tk.DISABLED)
+        self.tunnel_btn.configure(text="Activar conexión" if phone in ("pausado", "falta") else "Pausar conexión")
+        if self.phone_link != self.plain_qr:
+            self.plain_qr = self.phone_link
+            self._draw_qr()
+        new = state["nueva"]
+        text = f"Versión {state['version']}"
+        if new:
+            text += f" · actualizando a la {new}..." if self.updating else f" · lista la {new}"
+        self.version_lbl.configure(text=text)
+        if new and not self.updating:
+            self.update_btn.pack(side=tk.LEFT, padx=(self._s(10), 0))
+        else:
+            self.update_btn.pack_forget()
 
-    def _make_pill(self, parent: tk.Widget, text: str) -> tk.Label:
-        lbl = tk.Label(
-            parent, text=text, bg=CARD_2, fg=MUTED, font=("Segoe UI", 9, "bold"),
-            padx=self._s(10), pady=self._s(4), highlightbackground=BORDER, highlightthickness=1,
-        )
-        lbl.pack(side=tk.LEFT, padx=(0, self._s(8)))
-        return lbl
+    def _draw_qr(self) -> None:
+        c = self.qr_canvas
+        draw_qr_on_canvas(c, self.plain_qr, side=max(1, min(c.winfo_width(), c.winfo_height(), self._s(300))))
 
     def _link(self, parent: tk.Widget, text: str, cmd) -> tk.Button:
         return tk.Button(
@@ -835,7 +706,13 @@ class ChinoTVPanel:
             relief=tk.FLAT, bd=0, highlightthickness=0, cursor="hand2", font=("Segoe UI", 9, "underline"), padx=0, pady=0,
         )
 
-    def _btn(self, parent: tk.Widget, text: str, cmd, bg=CARD_2, fg=TEXT, bold=False, pady=4) -> tk.Button:
+    def _note(self, parent: tk.Widget, bg: str, size: int = 8, justify: str = "left", anchor: str = "nw", **text) -> tk.Label:
+        """Una aclaracion que se acomoda al ancho que haya."""
+        lbl = tk.Label(parent, bg=bg, fg=MUTED, font=("Segoe UI", size), wraplength=self._s(330), justify=justify, anchor=anchor, bd=0, padx=0, pady=0, **text)
+        lbl.bind("<Configure>", lambda e: lbl.configure(wraplength=e.width))
+        return lbl
+
+    def _btn(self, parent: tk.Widget, text: str, cmd, bg=CARD_2, fg=TEXT, bold=False, pady=4, size=9) -> tk.Button:
         return tk.Button(
             parent,
             text=text,
@@ -848,105 +725,231 @@ class ChinoTVPanel:
             relief=tk.FLAT,
             bd=0,
             cursor="hand2",
-            font=("Segoe UI", 9, "bold" if bold else "normal"),
+            font=("Segoe UI", size, "bold" if bold else "normal"),
             padx=self._s(10),
             pady=self._s(pady),
         )
 
-    def _save_cookie_mode(self) -> None:
+    def _save_cookie_mode(self, mode: str) -> None:
+        if mode not in COOKIE_LABELS:
+            return
+        self.cookie_mode = mode
         conf = read_config()
-        dl = dict(conf.get("descargador") or {})
-        dl["cookie_mode"] = self.cookie_var.get()
-        conf["descargador"] = dl
+        conf["descargador"] = {**(conf.get("descargador") or {}), "cookie_mode": mode}
         write_config(conf)
 
     def _choose_folder(self) -> None:
-        chosen = filedialog.askdirectory(title="Elegir carpeta de videos de Zimu Subtitler", initialdir=self.folder_var.get())
+        chosen = filedialog.askdirectory(parent=self.root, title="Elegir la carpeta de videos", initialdir=self.folder)
         if chosen:
-            norm = os.path.normpath(chosen)
-            self.folder_var.set(norm)
-            conf = read_config()
-            conf["carpeta_videos"] = norm
-            write_config(conf)
+            write_config({**read_config(), "carpeta_videos": os.path.normpath(chosen)})
+            self._refresh()
 
     def _open_folder(self) -> None:
-        folder = self.folder_var.get().strip() or default_videos_folder()
+        folder = self.folder
         os.makedirs(folder, exist_ok=True)
         os.startfile(folder)
 
-    def _refresh_awake_ui(self) -> None:
-        if self.keep_awake.active:
-            self.awake_btn.configure(
-                text="☀ Mantener PC despierta: ACTIVO",
-                bg="#163b2b",
-                fg="#7ee787",
-                activebackground="#1f523c",
-            )
-            self.pill_awake.configure(text="☀ PC despierta", fg="#7ee787", bg="#132b20")
-        else:
-            self.awake_btn.configure(
-                text="☀ Mantener PC despierta: Apagado",
-                bg=CARD,
-                fg=TEXT,
-                activebackground="#28354e",
-            )
-            self.pill_awake.configure(text="🌙 Suspensión normal", fg=MUTED, bg=CARD_2)
+    def _choose_videos(self) -> None:
+        """Videos de cualquier lugar de la PC. La pagina se los pasa al servidor, que los usa desde donde estan."""
+        chosen = filedialog.askopenfilenames(parent=self.root, title="Elegir videos", filetypes=[("Videos", VIDEO_TYPES)])
+        if chosen and self.web:
+            self.web.run(f"zimuArchivos({json.dumps([os.path.normpath(f) for f in chosen])})")
 
     def _update_tray_tooltip(self) -> None:
-        if hasattr(self, "tray") and self.tray:
-            tip = "Zimu Subtitler · PC despierta activa" if self.keep_awake.active else "Zimu Subtitler · Activo en segundo plano"
-            self.tray.update_tooltip(tip)
+        self.tray.update_tooltip("Zimu Stream · Esta PC no se duerme" if self.keep_awake.active else "Zimu Stream")
 
-    def _toggle_keep_awake(self) -> None:
-        want = not self.keep_awake.active
+    def _set_keep_awake(self, want: bool) -> None:
         self.keep_awake.set_enabled(want)
-        conf = read_config()
-        conf["mantener_despierta"] = want
-        write_config(conf)
-        self._refresh_awake_ui()
+        write_config({**read_config(), "mantener_despierta": want})
         self._update_tray_tooltip()
 
-    def _save_translation(self, **change) -> None:
-        """Pasa el ajuste al addon, que lo guarda y lo aplica enseguida."""
+    def _set_autostart(self, want: bool) -> None:
         try:
-            self._show_translation(post_addon("/api/web/settings", change, timeout=5))
-        except (OSError, ValueError):
-            messagebox.showwarning("Zimu Subtitler", "Zimu Subtitler está apagado: no pude guardar el cambio. Tocá «Iniciar Zimu Subtitler» y probá de nuevo.")
+            tray_helper.set_autostart_enabled(want, tray_helper.build_autostart_command(Path(__file__), find_python()))
+            write_config({**read_config(), "inicio_automatico": want})
+        except OSError as exc:
+            messagebox.showwarning("Zimu Stream", f"No pude cambiar si se abre al prender la PC.\n\n{exc}", parent=self.root)
 
-    def _show_translation(self, info: dict) -> None:
-        lang = info.get("idioma_traduccion") or info.get("idioma")
-        if not lang or "ia" not in info:  # un addon de una version anterior
+    # ---------------------------------------------------------------- la pagina, adentro de la ventana
+    def _show_page(self, page: tk.Frame) -> None:
+        for other in (self.app_page, self.plain):
+            if other and other is not page:
+                other.pack_forget()
+        page.pack(fill=tk.BOTH, expand=True)
+
+    def _show_app(self) -> None:
+        """La interfaz de Zimu Stream, adentro de la ventana. Si esta PC no puede, en el navegador."""
+        if not is_port_open(ADDON_PORT):
+            self._start_addon_if_needed()
+        if not self.web_works:
+            self._open_in_browser()
             return
-        self.lang_var.set(next(name for name, code in TRANSLATION_LANGS.items() if code == lang))
-        self.ia_var.set(info["ia"]["activa"])
-        self.ia_text_var.set(info["ia"]["texto"]["es"])
+        self._show_page(self.app_page)
+        if self.web:
+            self.web.focus()
+        else:
+            self._open_web()
 
-    def _toggle_autostart(self) -> None:
-        want = bool(self.autostart_var.get())
+    def _show_settings(self) -> None:
+        """Desde el ícono al lado del reloj."""
+        if self.web_works:
+            self._want_settings = True
+            self._show_app()
+            self._go_to_settings()
+
+    def _go_to_settings(self) -> None:
+        if self._want_settings and self.web_ready:
+            self._want_settings = False
+            self.web.run("zimuConfig()")
+
+    def _open_web(self) -> None:
+        self.splash_var.set("Abriendo Zimu Stream...")
+        self.splash.place(relwidth=1, relheight=1)
+        self.root.update_idletasks()
+        self.web_ready = self.web_playing = self._web_again = False
+        started = time.monotonic()
+        self.web = visor.WebPane(
+            self.web_area.winfo_id(),
+            str(DATOS / "visor-datos"),
+            on_loaded=lambda ok: self._web_loaded(ok, started),
+            on_fail=self._web_failed,
+            on_message=self._web_message,
+            on_link=webbrowser.open,
+            on_fullscreen=self._web_fullscreen,
+        )
+        self.web.resize(self.web_area.winfo_width(), self.web_area.winfo_height())
+        self.web.navigate(self._web_url())
+        self._attend_web(self.web)
+
+    def _attend_web(self, web: visor.WebPane) -> None:
+        if web is self.web:
+            web.attend()
+            self.root.after(WEB_ATTEND_MS, self._attend_web, web)
+
+    def _web_url(self) -> str:
+        return f"http://127.0.0.1:{ADDON_PORT}/app/"
+
+    def _web_loaded(self, ok: bool, started: float) -> None:
+        if not self.web or self.web_ready:  # una descarga tambien avisa, como si fuera una pagina que no cargo
+            return
+        if ok:
+            if self._web_again:
+                self._web_shown()
+            else:  # con la PC muy ocupada puede faltarle un pedazo: si no dice que esta lista, se carga otra vez
+                self._web_again = True
+                self.root.after(WEB_READY_MS, lambda: self.web and not self.web_ready and self.web.navigate(self._web_url()))
+            return
+        late = time.monotonic() - started
+        if late > WEB_BROKEN_S:
+            self.splash_var.set(f"Zimu Stream no arranca. Volvé a pasar el instalador de {SITE}: no perdés nada de lo que tenés.")
+        elif late > WEB_SLOW_S:
+            self.splash_var.set("Zimu Stream está tardando en arrancar. Sigo probando...")
+        self.root.after(WEB_RETRY_MS, lambda: self.web and not self.web_ready and self.web.navigate(self._web_url()))
+
+    def _web_shown(self) -> None:
+        if self.web_ready:
+            return
+        self.web_ready, self._told, self._clipboard_seen = True, "", 0
+        self.splash.place_forget()
+        self.web.focus()
+        self._go_to_settings()
+        self._refresh()
+
+    def _web_failed(self, _why: str) -> None:
+        """Si se cayo mientras andaba, se abre de nuevo. Si nunca anduvo, esta PC sigue con el navegador, como antes."""
+        crashed, visible = self.web_ready, self.web is not None and self.app_page.winfo_viewable()
+        self._close_web()
+        if crashed:
+            if visible:
+                self._open_web()
+            return
+        self.web_works = False
+        self._build_plain_page()
+        self._fit_window()
+        self._show_page(self.plain)
+        self._refresh()
+        if visible:
+            self._open_in_browser()
+
+    def _web_message(self, text: str) -> None:
+        """Lo que pide la pagina (web/ajustes.js). Sale de este aviso antes de hacerlo: algunas cosas abren otra ventana y esperan."""
+        ask = json.loads(text)
+        what, value = ask["pedir"], ask.get("valor")
+        if what in ("reproduce", "pausa"):
+            self.web_playing = what == "reproduce"
+            return
+        act = self._actions(value).get(what)
+        if act:
+            self.root.after(1, lambda: (act(), self._refresh()))
+
+    def _actions(self, value) -> dict:
+        return {
+            "lista": lambda: (setattr(self, "_told", ""), self._web_shown()),
+            "estado": lambda: setattr(self, "_told", ""),
+            "celular": self._toggle_tunnel,
+            "copiar_enlace": self._copy_url,
+            "cambiar_codigo": self._renew_code,
+            "abrir_carpeta": self._open_folder,
+            "cambiar_carpeta": self._choose_folder,
+            "elegir_videos": self._choose_videos,
+            "descargador": self._toggle_downloader,
+            "navegador": lambda: self._save_cookie_mode(value),
+            "despierta": lambda: self._set_keep_awake(bool(value)),
+            "inicio": lambda: self._set_autostart(bool(value)),
+            "actualizar": self._install_update,
+        }
+
+    # ---------------------------------------------------------------- lo que se copia
+    def _watch_clipboard(self) -> None:
+        """Si copiaste el link de un video, la pagina te ofrece agregarlo. Se mira solo con la ventana a la vista, y no se guarda nada."""
+        if self._quitting:
+            return
+        if self.web_ready and self.root.state() in ("normal", "zoomed"):
+            now = ctypes.windll.user32.GetClipboardSequenceNumber()
+            if now != self._clipboard_seen:
+                self._clipboard_seen = now
+                self._offer_copied()
+        self.root.after(CLIPBOARD_MS, self._watch_clipboard)
+
+    def _offer_copied(self) -> None:
+        user32 = ctypes.windll.user32
+        if any(user32.IsClipboardFormatAvailable(user32.RegisterClipboardFormatW(name)) for name in PRIVATE_FORMATS):
+            return
         try:
-            cmd = tray_helper.build_autostart_command(Path(__file__), find_python_for_addon())
-            tray_helper.set_autostart_enabled(want, cmd)
-            conf = read_config()
-            conf["inicio_automatico"] = want
-            write_config(conf)
-        except Exception as exc:
-            self.autostart_var.set(tray_helper.is_autostart_enabled())
-            messagebox.showwarning("Inicio automático", f"No pude actualizar el inicio automático:\n{exc}")
+            text = self.root.clipboard_get()[:20000]
+        except tk.TclError:  # copiaron un archivo o una imagen
+            return
+        if any(not link.no for link in enlaces.buscar(text)):
+            self.web.run(f"zimuCopiado({json.dumps(text)})")
+
+    def _web_fullscreen(self, on: bool) -> None:
+        self.root.attributes("-fullscreen", on)
+
+    def _close_web(self) -> None:
+        if self.web:
+            self.web.close()
+        self.web = None
+        self.web_ready = self.web_playing = False
+        self.root.attributes("-fullscreen", False)
 
     def _hide_to_tray(self) -> None:
+        self._zoomed = self.root.state() == "zoomed"
+        self._close_web()  # corta el video y libera la memoria
         self.root.withdraw()
         if not self._tray_hint_shown and self.tray_ready:
             self._tray_hint_shown = True
-            self.tray.show_balloon(
-                "Zimu Subtitler sigue activo",
-                "Tu servidor sigue andando en segundo plano. Tocá el ícono 中 al lado del reloj para volver a abrirlo.",
-            )
+            self.tray.show_balloon(*{
+                "es": ("Zimu Stream sigue activo", "Sigue andando en segundo plano. Tocá el ícono 字 al lado del reloj para volver a abrirlo."),
+                "en": ("Zimu Stream is still running", "It keeps working in the background. Click the 字 icon next to the clock to open it again."),
+            }[instalado.language()])
 
-    def _restore_from_tray(self) -> None:
+    def _restore_from_tray(self, settings: bool = False) -> None:
         if self._quitting:
             return
-        self.root.deiconify()
-        self.root.state("normal")
+        hidden = not self.root.winfo_viewable()
+        if hidden:
+            self.root.deiconify()
+            self.root.state("zoomed" if self._zoomed or self.root.state() == "zoomed" else "normal")
         self.root.lift()
         try:
             self.root.attributes("-topmost", True)
@@ -954,6 +957,10 @@ class ChinoTVPanel:
             self.root.focus_force()
         except Exception:
             pass
+        if settings:
+            self._show_settings()
+        elif hidden and self.web_works:
+            self._show_app()
 
     def _on_window_close(self) -> None:
         if self.tray_ready:
@@ -961,30 +968,16 @@ class ChinoTVPanel:
         else:
             self._quit_app()
 
-    def _start_tunnel_auto(self) -> None:
-        if find_cloudflared():
-            self._start_tunnel(silent=True)
-        else:
-            self._update_qr_and_url()
-
-    def _start_addon_if_needed(self, silent: bool = False) -> None:
+    def _start_addon_if_needed(self) -> None:
         if is_port_open(ADDON_PORT):
-            if not silent:
-                messagebox.showinfo("Zimu Subtitler", "Zimu Subtitler ya está andando.")
             return
-        # Si a Zimu Subtitler lo mantiene andando una tarea de Windows, se le pide a ella. Abrir otra copia desde aca al prender
+        # Si a Zimu Stream lo mantiene andando una tarea de Windows, se le pide a ella. Abrir otra copia desde aca al prender
         # la PC, antes que la tarea, dejaba atendiendo a un servidor con otra clave y sin los videos.
         task = str(read_config().get("tarea_servidor") or "").strip()
         if task and run_server_task(task):
             return
-        py = find_python_for_addon()
-        server_py = HERE / "server.py"
-        if not server_py.is_file():
-            if not silent:
-                messagebox.showerror("Error", f"No encuentro {server_py}")
-            return
         self.addon_proc = subprocess.Popen(
-            [py, str(server_py)],
+            [find_python(), str(HERE / "server.py")],
             cwd=str(HERE),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -993,48 +986,30 @@ class ChinoTVPanel:
         if self.dl_proc and self.dl_proc.poll() is None:
             kill_proc(self.dl_proc)
             self.dl_proc = None
-            return
-        if is_port_open(DL_PORT):
-            messagebox.showinfo("Descargador", "Ya hay un descargador HD corriendo en esta PC.")
-            return
-        py = find_python_for_downloader()
-        script = HERE / "descargador" / "servidor_movil.py"
-        if not script.is_file():
-            messagebox.showerror("Error", f"No encuentro {script}")
-            return
-        env = os.environ.copy()
-        env["CHINOTV_DL_HOST"] = "127.0.0.1"
-        env["CHINOTV_DL_PORT"] = str(DL_PORT)
-        env["CHINOTV_DATOS"] = str(DATOS)
-        self.dl_proc = subprocess.Popen(
-            [py, str(script)],
-            cwd=str(script.parent),
-            env=env,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        elif not is_port_open(DL_PORT):
+            self._start_downloader()
 
-    def _get_live_pairing_token(self) -> str:
-        """Obtiene el token QR directamente del servidor que esta atendiendo 127.0.0.1:7010."""
+    def _keys(self) -> dict:
+        """{"token": la del celular, "tele": la de Stremio}, del servidor que esta atendiendo."""
         data = probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/api/web/local/pairing-token", timeout=1.2)
-        if data and data.get("ok") and data.get("token"):
-            return str(data["token"]).strip()
+        if data and data.get("token"):
+            return data
         try:
-            web_app.ensure_auto_pairing_security(str(DATOS), active=True)
-            return web_app.ensure_stremio_token(str(DATOS))
+            seg = web_app.ensure_auto_pairing_security(str(DATOS), active=True)
+            return {"token": web_app.ensure_stremio_token(str(DATOS)), "tele": seg["clave_tele"]}
         except (OSError, ValueError):  # config.json ilegible: no pisarla ni frenar el panel
-            return ""
+            return {}
 
     def _change_access_code(self) -> None:
-        """Genera otro codigo QR: con el anterior ya no se puede entrar desde afuera."""
-        if not messagebox.askyesno(
-            "Cambiar código QR",
-            "Se genera un código nuevo y el anterior deja de servir.\n\n"
-            "Los celulares vinculados quedan desconectados hasta que escaneen el QR nuevo. Si alguna vez pusiste una clave escrita, "
-            "también se anula. Tus videos no se tocan, y la tele sigue igual si usa Tailscale.\n\n"
-            "¿Cambiarlo ahora?",
+        if messagebox.askyesno(
+            "Cambiar el código",
+            "Los celulares que ya conectaste quedan afuera hasta que escaneen el código nuevo. Tus videos no se tocan.\n\n¿Lo cambio?",
             parent=self.root,
         ):
-            return
+            self._renew_code()
+
+    def _renew_code(self) -> None:
+        """Genera otro codigo QR: con el anterior ya no se puede entrar desde afuera."""
         try:
             if is_port_open(ADDON_PORT):
                 req = urllib.request.Request(
@@ -1043,39 +1018,25 @@ class ChinoTVPanel:
                 )
                 with urllib.request.urlopen(req, timeout=5) as r:
                     r.read()
-            else:  # Zimu Subtitler apagado: se cambia directo en su configuracion
+            else:  # Zimu Stream apagado: se cambia directo en su configuracion
                 web_app.renew_access_keys(str(DATOS))
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Cambiar código QR", f"No pude cambiar el código. Sigue sirviendo el anterior.\n\n{exc}", parent=self.root)
+            messagebox.showerror("Cambiar el código", f"No pude cambiarlo. Sigue sirviendo el anterior.\n\n{exc}", parent=self.root)
             return
-        self._update_qr_and_url()
-        messagebox.showinfo("Cambiar código QR", "Listo. Escaneá el código QR nuevo desde tu celular.", parent=self.root)
+        self._refresh()
 
-    def _start_tunnel(self, silent: bool = False) -> None:
-        if self.tunnel_proc and self.tunnel_proc.poll() is None:
-            return
+    def _start_tunnel(self) -> None:
         cf = find_cloudflared()
-        if not cf:
-            if not silent:
-                messagebox.showwarning(
-                    "Componente faltante",
-                    "Falta un componente necesario para el acceso desde el celular.\n\n"
-                    "Volvé a ejecutar el instalador de Zimu Subtitler para repararlo automáticamente.",
-                )
+        if not cf or (self.tunnel_proc and self.tunnel_proc.poll() is None):
             return
-
-        if not is_port_open(ADDON_PORT):
-            self._start_addon_if_needed(silent=True)
-
-        # Activar proteccion automatica por token QR en el servidor vivo (o local si aun arranca)
-        self._get_live_pairing_token()
+        self._start_addon_if_needed()
+        self._keys()  # desde ahora, de afuera se entra solo con la clave del QR
 
         self.tunnel_wanted = True
         self.tunnel_preparing = True
         self.tunnel_url = None
         self.tunnel_control = ""
         self._tunnel_dead_checks = 0
-        self._update_qr_and_url()
         cmd = [cf, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{ADDON_PORT}"]
         self.tunnel_proc = subprocess.Popen(
             cmd,
@@ -1095,9 +1056,8 @@ class ChinoTVPanel:
             self.tunnel_proc = None
             self.tunnel_url = None
             self.tunnel_preparing = False
-            self._update_qr_and_url()
-            return
-        self._start_tunnel(silent=False)
+        else:
+            self._start_tunnel()
 
     def _wait_dns_ready(self, url: str, proc: subprocess.Popen, max_s: float = 14.0) -> None:
         """Espera unos segundos a que el subdominio del tunel propague en DNS antes de mostrar el QR como listo."""
@@ -1145,7 +1105,7 @@ class ChinoTVPanel:
             self.tunnel_preparing = False
             self._tunnel_failures = 0
             self._announce_fixed(url)
-            self.root.after(0, self._update_qr_and_url)
+            self.root.after(0, self._refresh)
 
     def _announce_fixed(self, url: str) -> None:
         """Hace que la direccion fija lleve a este tunel. Si el aviso no llega, _check_tunnel lo repite."""
@@ -1165,11 +1125,11 @@ class ChinoTVPanel:
                 wait_s = TUNNEL_RETRY_S[min(self._tunnel_failures, len(TUNNEL_RETRY_S) - 1)]
                 self._tunnel_failures += 1
                 self.root.after(wait_s * 1000, self._retry_tunnel)
-            self._update_qr_and_url()
+            self._refresh()
 
     def _retry_tunnel(self) -> None:
         if self.tunnel_wanted and not self._quitting and self.tunnel_proc is None:
-            self._start_tunnel(silent=True)
+            self._start_tunnel()
 
     def _check_tunnel(self) -> None:
         """Si la PC duerme varias horas, cloudflared queda abierto pero esa direccion ya no existe: hay que abrir otra."""
@@ -1197,56 +1157,61 @@ class ChinoTVPanel:
             return
         kill_proc(proc)
         self.tunnel_proc = None
-        self._start_tunnel(silent=True)
+        self._start_tunnel()
 
-    def _active_base_url(self) -> tuple[str, str]:
+    def _phone(self) -> tuple[str, str]:
+        """(direccion por la que entra el celular, como esta la conexion)"""
         if self.tunnel_url:
-            if not self.fixed_url or self.fixed_target == self.tunnel_url:
-                return self.fixed_url or self.tunnel_url, "Listo · escaneá el QR desde Zimu Subtitler en tu celular"
-            if self._fixed_failures >= FIXED_MAX_FAILURES:
-                return self.tunnel_url, "Listo · por ahora este código sirve hasta que se reinicie la PC"
-            return "", "Preparando código QR..."
-        if self.tunnel_preparing:
-            return "", "Preparando código QR..."
+            if self.fixed_url and self.fixed_target == self.tunnel_url:
+                return self.fixed_url, "listo"
+            if not self.fixed_url or self._fixed_failures >= FIXED_MAX_FAILURES:
+                return self.tunnel_url, "temporal"
+        if self.tunnel_url or self.tunnel_preparing:
+            return "", "preparando"
         if self.tunnel_wanted:
-            return "", "Todavía no pude preparar el código QR · vuelvo a probar solo"
-        return f"http://127.0.0.1:{ADDON_PORT}", "Conexión pausada · tocá el botón de abajo para mostrar el QR"
+            return "", "reintentando"
+        return "", "pausado" if find_cloudflared() else "falta"
 
-    def _pairing_qr_url(self) -> tuple[str, str]:
-        base, caption = self._active_base_url()
-        if not base:
-            return "", caption
-        if self.tunnel_url:
-            tok = self._get_live_pairing_token()
-            return f"{base}/pair?k={urllib.parse.quote(tok, safe='')}", caption
-        return f"{base}/app/", caption
+    # ---------------------------------------------------------------- como esta todo
+    def _state(self) -> dict:
+        """Lo que muestra la configuracion."""
+        base, phone = self._phone()
+        keys = self._keys() if base else {}
+        self.phone_link = f"{base}/pair?k={urllib.parse.quote(keys['token'], safe='')}" if keys.get("token") else ""
+        link, kind = stremio_link(self.fixed_url, self.tunnel_url, keys.get("tele") or "")
+        mine = bool(self.dl_proc and self.dl_proc.poll() is None)
+        return {
+            "version": self.app_version,
+            "nueva": self.update_version,
+            "actualizando": self.updating,
+            "celular": {"estado": phone, "qr": qr_rows(self.phone_link)},
+            "stremio": {"enlace": link, "tipo": kind, "qr": qr_rows(link)},
+            "descargador": "propio" if mine else "otro" if is_port_open(DL_PORT) else "apagado",
+            "carpeta": self.folder,
+            "despierta": self.keep_awake.active,
+            "inicio": tray_helper.is_autostart_enabled(),
+            "navegador": self.cookie_mode,
+            "navegadores": COOKIE_LABELS,
+        }
 
-    def _update_qr_and_url(self) -> None:
-        qr_url, caption = self._pairing_qr_url()
-        self.url_var.set(qr_url)
-        self.qr_caption_var.set(caption)
-        if qr_url != self.last_qr_url:
-            self.last_qr_url = qr_url
-            draw_qr_on_canvas(self.qr_canvas, qr_url)
-
-        tunnel_running = bool(self.tunnel_proc and self.tunnel_proc.poll() is None)
-        if tunnel_running and self.tunnel_url and qr_url:
-            self.tunnel_btn.configure(text="Pausar conexión celular", state=tk.NORMAL, bg="#263248")
-            self.copy_btn.configure(state=tk.NORMAL)
-        elif tunnel_running or self.tunnel_preparing:
-            self.tunnel_btn.configure(text="Preparando QR...", state=tk.DISABLED, bg="#1f3b5c")
-            self.copy_btn.configure(state=tk.DISABLED)
-        else:
-            self.tunnel_btn.configure(text="📱 Activar conexión celular", state=tk.NORMAL, bg="#1f3b5c")
-            self.copy_btn.configure(state=tk.DISABLED)
+    def _refresh(self) -> None:
+        if not self.web_ready and not self.plain:
+            return
+        state = self._state()
+        if self.plain:
+            self._show_plain(state)
+        elif (text := json.dumps(state)) != self._told:
+            self._told = text
+            self.web.run(f"window.zimuPC && zimuPC({text})")
 
     def _check_updates(self) -> None:
         """Cada medio minuto: busca una version nueva si ya toca y, si hay una lista, la instala cuando nadie lo esta usando."""
         if self._quitting:
             return
         if not self._update_busy:
-            if self.update_version and self._is_quiet():
-                self._install_update()
+            home = None if self.update_version else actualizador.new_home(HERE, self.update_work)
+            if (self.update_version or home) and self._is_quiet():
+                self._install_update(home)
             elif time.monotonic() >= self._update_next:
                 self._update_busy = True
                 threading.Thread(target=self._look_for_update, daemon=True).start()
@@ -1266,13 +1231,8 @@ class ChinoTVPanel:
         self._update_busy = False
         self._update_next = time.monotonic() + wait
         self.update_version = version
-        if version:
-            self.version_lbl.configure(text=f"Versión {self.app_version} · la {version} se instala sola cuando no estés usando Zimu Subtitler")
-            self.update_btn.configure(text="Actualizar ahora", state=tk.NORMAL)
-            self.update_btn.pack(side=tk.LEFT, padx=(self._s(10), 0))
-        else:
-            self.version_lbl.configure(text=f"Versión {self.app_version}")
-            self.update_btn.pack_forget()
+        self.updating = False
+        self._refresh()
 
     def _is_quiet(self) -> bool:
         """Nadie lo esta usando: ningun video abierto ni en camino, y la ventana escondida o la PC sin tocar hace un rato."""
@@ -1280,20 +1240,21 @@ class ChinoTVPanel:
         downloads = probe_http_json(f"http://127.0.0.1:{DL_PORT}/api/status") or {}
         if any(server.get(k) for k in ("viendo", "procesando", "en_cola")) or downloads.get("current") or downloads.get("queue"):
             return False
-        windows = [self.root, *(w for w in self.root.winfo_children() if isinstance(w, tk.Toplevel))]
-        return not any(w.winfo_viewable() for w in windows) or tray_helper.idle_seconds() >= UPDATE_IDLE_S
+        if self.web_playing:
+            return False
+        return not self.root.winfo_viewable() or tray_helper.idle_seconds() >= UPDATE_IDLE_S
 
-    def _install_update(self) -> None:
-        """Deja trabajando al que cambia los programas y se cierra: el vuelve a abrir Zimu Subtitler en unos segundos."""
-        if self._update_busy or self._quitting or not self.update_version:
+    def _install_update(self, home: Path | None = None) -> None:
+        """Deja trabajando al que cambia los programas (o, con `home`, el nombre de su carpeta) y se cierra: el vuelve a abrir Zimu Stream
+        en unos segundos."""
+        if self._update_busy or self._quitting or not (self.update_version or home):
             return
-        self._update_busy = True
-        self.version_lbl.configure(text=f"Actualizando a la {self.update_version}: Zimu Subtitler se cierra y vuelve solo...")
-        self.update_btn.configure(state=tk.DISABLED)
+        self._update_busy = self.updating = True
+        self._refresh()
         hidden = not self.root.winfo_viewable()
 
         def start() -> None:
-            if actualizador.launch(HERE, self.update_work, hidden):
+            if actualizador.launch(HERE, self.update_work, hidden, home):
                 self.root.after(0, self._quit_app)
             else:
                 self.root.after(0, self._update_checked, None, UPDATE_EVERY_S)
@@ -1304,159 +1265,27 @@ class ChinoTVPanel:
         """Si se acaba de actualizar, avisa que esta version anda: sin ese aviso se vuelve a la anterior."""
         self._start_reported = True
         if actualizador.report_started(self.update_work, self.app_version) and self.tray_ready:
-            title = f"{OLD_NAME} ahora se llama Zimu Subtitler" if self.renamed else "Zimu Subtitler se actualizó"
-            self.tray.show_balloon(title, f"Ya tenés la versión {self.app_version}.")
+            es, before = instalado.language() == "es", self.renamed
+            title = (f"{before} ahora se llama {NAME}" if es else f"{before} is now {NAME}") if before else f"{NAME} se actualizó" if es else f"{NAME} was updated"
+            self.tray.show_balloon(title, f"Ya tenés la versión {self.app_version}." if es else f"You now have version {self.app_version}.")
 
     def _poll_status(self) -> None:
-        addon_info = probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/estado")
-        if addon_info and not self._start_reported:
+        if not self._start_reported and probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/estado"):
             self._report_started()
-        if addon_info:
-            self._show_translation(addon_info)
-            self.pill_web.configure(text="● Zimu Subtitler activo", fg="#7ee787")
-            self.web_btn.configure(text="Zimu Subtitler activo", state=tk.DISABLED)
-        else:
-            self.pill_web.configure(text="● Zimu Subtitler: apagado", fg=AMBER)
-            self.web_btn.configure(text="Iniciar Zimu Subtitler", state=tk.NORMAL)
-
-        dl_up = is_port_open(DL_PORT)
-        if dl_up:
-            self.pill_dl.configure(text="● Descargador HD activo", fg="#7ee787")
-            if self.dl_proc and self.dl_proc.poll() is None:
-                self.dl_btn.configure(text="Detener descargador HD", state=tk.NORMAL)
-            else:
-                self.dl_btn.configure(text="Descargador activo", state=tk.DISABLED)
-        else:
-            self.pill_dl.configure(text="● Descargador HD: apagado", fg=AMBER)
-            self.dl_btn.configure(text="Prender descargador HD", state=tk.NORMAL)
-
-        if self.tunnel_url and self.tunnel_proc and self.tunnel_proc.poll() is None and self._active_base_url()[0]:
-            self.pill_tunnel.configure(text="● Celular: listo", fg="#7ee787")
-        elif self.tunnel_preparing or self.tunnel_wanted:
-            self.pill_tunnel.configure(text="● Celular: preparando...", fg=BLUE)
-        else:
-            self.pill_tunnel.configure(text="● Celular: pausado", fg=MUTED)
-
         if self.keep_awake.active:
             self.keep_awake.apply()
-
-        self._update_qr_and_url()
+        self._refresh()
         if not self._quitting:
             self.root.after(2000, self._poll_status)
 
     def _copy_url(self) -> None:
         self.root.clipboard_clear()
-        self.root.clipboard_append(self.url_var.get())
-        messagebox.showinfo("Copiado", f"Enlace copiado:\n{self.url_var.get()}")
+        self.root.clipboard_append(self.phone_link)
 
-    def _open_local_web(self) -> None:
+    def _open_in_browser(self) -> None:
         if not is_port_open(ADDON_PORT):
             self._start_addon_if_needed()
-        webbrowser.open(f"http://127.0.0.1:{ADDON_PORT}/app/")
-
-    def _open_stremio_dialog(self) -> None:
-        info = probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/api/web/overview", timeout=4) or {}
-        addon = next(iter(info.get("stremio_addons") or []), None)
-        claves = probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/api/web/local/pairing-token") if self.tunnel_url else None
-        install_url, kind = stremio_link(addon, self.tunnel_url, (claves or {}).get("tele") or "")
-
-        win = tk.Toplevel(self.root)
-        win.title("Conectar Stremio en la TV")
-        win.configure(bg=BG)
-        apply_window_icon(win)
-
-        box = tk.Frame(win, bg=BG, padx=self._s(18), pady=self._s(14))
-        box.pack(fill=tk.BOTH, expand=True)
-
-        tk.Label(box, text="📺 Conectar Zimu Subtitler con Stremio", bg=BG, fg=TEXT, font=("Segoe UI", 12, "bold")).pack(pady=(0, self._s(6)))
-        tk.Label(
-            box,
-            text="Asegurate de tener tu sesión de Stremio iniciada y tocá «Instalar en Stremio» (o escaneá el QR). Instala los 4 modos de subtítulos y tu fila de videos de una sola vez.",
-            bg=BG, fg=MUTED, font=("Segoe UI", 9), wraplength=self._s(380), justify="center",
-        ).pack(pady=(0, self._s(10)))
-        qrf = tk.Frame(box, bg="#ffffff", padx=4, pady=4)
-        qrf.pack(pady=(0, self._s(10)))
-        qr_px = self._s(176)
-        c = tk.Canvas(qrf, width=qr_px, height=qr_px, bg="#ffffff", highlightthickness=0)
-        c.pack()
-        draw_qr_on_canvas(c, install_url)
-
-        brow = tk.Frame(box, bg=BG)
-        brow.pack(pady=(0, self._s(6)))
-        self._btn(brow, "📺 Instalar en Stremio", lambda: webbrowser.open(install_url), bg=ACCENT, fg="#ffffff", bold=True, pady=6).pack(side=tk.LEFT, padx=6)
-        self._btn(
-            brow,
-            "Copiar enlace",
-            lambda: (self.root.clipboard_clear(), self.root.clipboard_append(install_url)),
-            bg=CARD_2,
-            pady=6,
-        ).pack(side=tk.LEFT, padx=6)
-
-        tk.Label(
-            box,
-            text=STREMIO_NOTES[kind],
-            bg=BG, fg=MUTED if kind == "fija" else AMBER, font=("Segoe UI", 8), wraplength=self._s(380), justify="center",
-        ).pack(pady=(self._s(4), 0))
-        if "a_tiempo" in info:
-            self._add_on_time(win, box, info)
-
-        win.update_idletasks()
-        enable_dark_titlebar(win)
-
-    def _add_on_time(self, win: tk.Toplevel, box: tk.Frame, info: dict) -> None:
-        """Los subtitulos a tiempo de cualquier pelicula o serie, y la conexion con RealDebrid (se acepta en su pagina: aca no hay claves)."""
-        lang = "English" if info.get("idioma_traduccion") == "en" else "Español"
-        card = tk.Frame(box, bg=CARD, highlightbackground=BORDER, highlightthickness=1, padx=self._s(12), pady=self._s(10))
-        card.pack(fill=tk.X, pady=(self._s(12), 0))
-        tk.Label(card, text="Películas y series con el subtítulo a tiempo", bg=CARD, fg=TEXT, font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        tk.Label(
-            card,
-            text=f"En la tele, entrá en Subtítulos > {lang} y elegí «Zimu Subtitler»: va a tiempo con el video que estás mirando.",
-            bg=CARD, fg=MUTED, font=("Segoe UI", 9), wraplength=self._s(356), justify="left",
-        ).pack(anchor="w", pady=(self._s(2), self._s(6)))
-        status = tk.StringVar()
-        now: dict = {}
-
-        def show(rd: dict) -> None:
-            if not win.winfo_exists():
-                return
-            now.clear()
-            now.update(rd)
-            label, text = realdebrid_texts(rd)
-            status.set(text)
-            button.configure(text=label, state=tk.NORMAL)
-            if rd.get("codigo"):
-                win.after(3000, lambda: in_background(lambda: (probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/api/web/a-tiempo", timeout=4) or {}).get("realdebrid") or rd))
-
-        def in_background(ask) -> None:
-            def work() -> None:
-                try:
-                    rd = ask()
-                except (OSError, ValueError):
-                    rd = {**now, "codigo": None}
-                    self.root.after(0, lambda: messagebox.showwarning("Zimu Subtitler", "RealDebrid no contesta. Probá en un rato.", parent=win))
-                self.root.after(0, lambda: show(rd))
-
-            threading.Thread(target=work, daemon=True).start()
-
-        def toggle() -> None:
-            button.configure(state=tk.DISABLED)
-
-            def ask() -> dict:
-                on = now.get("conectado") or now.get("codigo")
-                rd = post_addon(f"/api/web/realdebrid/{'desconectar' if on else 'conectar'}")["realdebrid"]
-                if rd.get("enlace"):
-                    webbrowser.open(rd["enlace"])
-                return rd
-
-            in_background(ask)
-
-        button = self._btn(card, "", toggle, bg=CARD_2, pady=6)
-        button.pack(anchor="w")
-        tk.Label(
-            card, textvariable=status, bg=CARD, fg=MUTED, font=("Segoe UI", 9), wraplength=self._s(356), justify="left",
-        ).pack(anchor="w", pady=(self._s(6), 0))
-        show(info["a_tiempo"]["realdebrid"])
+        webbrowser.open(self._web_url())
 
     def _quit_app(self) -> None:
         if self._quitting:
@@ -1475,12 +1304,38 @@ class ChinoTVPanel:
         kill_proc(self.dl_proc)
         kill_proc(self.addon_proc)
         try:
+            self._close_web()
             self.root.destroy()
         except Exception:
             pass
 
-    def _on_close(self) -> None:
-        self._quit_app()
+
+UNINSTALL_TEXTS = {
+    "es": ("Desinstalar Zimu Stream", "¿Querés desinstalar Zimu Stream de esta PC?\n\nTus videos no se borran.",
+           "Zimu Stream ya no está en esta PC.\n\nTus videos siguen en:\n{}"),
+    "en": ("Uninstall Zimu Stream", "Do you want to uninstall Zimu Stream from this PC?\n\nYour videos will not be deleted.",
+           "Zimu Stream has been uninstalled.\n\nYour videos are still in:\n{}"),
+}
+
+
+def uninstall() -> None:
+    """La llama Windows desde su lista de programas instalados."""
+    if not instalado.is_installed(HERE):
+        return
+    title, question, done = UNINSTALL_TEXTS[instalado.language()]
+    root = tk.Tk()
+    root.withdraw()
+    if not messagebox.askyesno(title, question):
+        return
+    close_existing_panels()
+    actualizador.close_programs(HERE)
+    folder, titles = default_videos_folder(), {}
+    with contextlib.suppress(OSError, ValueError):
+        titles = {k: v.get("titulo") for k, v in json.loads((DATOS / "youtube" / "videos.json").read_text(encoding="utf-8")).items()}
+    instalado.forget(HERE, titles, Path(folder))
+    messagebox.showinfo(title, done.format(folder))
+    # La carpeta se borra cuando este programa ya se cerro
+    subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 4 >nul & rmdir /s /q "{HERE}"', cwd=os.environ.get("SystemRoot"), creationflags=actualizador.NO_WINDOW)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -1488,17 +1343,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--open-browser", action="store_true")
     parser.add_argument("--replace", action="store_true")
     parser.add_argument("--minimized", action="store_true")
+    parser.add_argument("--uninstall", action="store_true")
     args, _ = parser.parse_known_args(argv)
 
-    set_app_user_model_id()
     enable_dpi()
+    if args.uninstall:
+        uninstall()
+        return
+    set_app_user_model_id()
     if not acquire_single_instance(replace=args.replace):
-        if args.open_browser:
+        if args.open_browser and not visor.runtime_dll():
             webbrowser.open(f"http://127.0.0.1:{ADDON_PORT}/app/")
         return
 
     root = tk.Tk()
-    ChinoTVPanel(
+    ZimuPanel(
         root,
         auto_open_browser=args.open_browser,
         auto_start_services=True,

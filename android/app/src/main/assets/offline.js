@@ -1,5 +1,5 @@
 /*
- * Zimu Subtitler — Motor sin conexion y de Mandarin en el navegador.
+ * Zimu Stream — Motor sin conexion y de Mandarin en el navegador.
  * Funciona 100% en Android, iOS y PC (con o sin servidor en la PC):
  * - Boveda IndexedDB para guardar videos de la PC sin conexion o videos propios del telefono.
  * - Motor local de chino simplificado (tradicional -> simplificado), pinyin con colores por tono,
@@ -8,9 +8,19 @@
 (() => {
   "use strict";
 
-  const DB_NAME = "chinotv_offline_v1";
+  const DB_NAME = "zimu_offline";
   const DB_VERSION = 1;
   const STORE_VIDEOS = "videos";
+
+  // Hasta la 2.18.0 la página guardaba lo suyo con el nombre anterior de la app: acá pasa al de ahora, una sola vez
+  const OLD_PREFIX = "chinotv_", OLD_DB_NAME = "chinotv_offline_v1";
+  try {
+    for (const old of Object.keys(localStorage).filter((k) => k.startsWith(OLD_PREFIX))) {
+      const now = old.replace(OLD_PREFIX, "zimu_").replace(/_v2$/, "");
+      if (localStorage.getItem(now) === null) localStorage.setItem(now, localStorage.getItem(old));
+      localStorage.removeItem(old);
+    }
+  } catch (_) { /* el navegador no deja guardar nada */ }
 
   const TONE_HEX = {
     "1": "#FF6B6B",
@@ -451,13 +461,22 @@
   }
 
   // ==================== BOVEDA INDEXEDDB (MODO SIN CONEXION) ====================
-  function openDb() {
+  let movingOld = null;
+
+  async function openDb() {
+    const db = await openNamed(DB_NAME, DB_VERSION);
+    await (movingOld ??= moveOldCopies(db).catch(() => {}));
+    return db;
+  }
+
+  function openNamed(name, version) {
     return new Promise((resolve, reject) => {
       if (!("indexedDB" in window)) {
         return reject(new Error("Este navegador no soporta almacenamiento sin conexión."));
       }
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      const req = indexedDB.open(name, version);
       req.onupgradeneeded = () => {
+        if (!version) return req.transaction.abort(); // la de antes: si no estaba, que no quede creada
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_VIDEOS)) {
           db.createObjectStore(STORE_VIDEOS, { keyPath: "id" });
@@ -466,6 +485,24 @@
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error || new Error("Error abriendo almacenamiento local"));
     });
+  }
+
+  async function moveOldCopies(db) {
+    const old = await openNamed(OLD_DB_NAME);
+    const run = (from, mode, action) => new Promise((resolve, reject) => {
+      const req = action(from.transaction(STORE_VIDEOS, mode).objectStore(STORE_VIDEOS));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    for (const id of await run(old, "readonly", (box) => box.getAllKeys())) { // de a uno: son videos enteros
+      if (await run(db, "readonly", (box) => box.count(id)) === 0) {
+        const video = await run(old, "readonly", (box) => box.get(id));
+        await run(db, "readwrite", (box) => box.add(video));
+      }
+      await run(old, "readwrite", (box) => box.delete(id));
+    }
+    old.close();
+    indexedDB.deleteDatabase(OLD_DB_NAME);
   }
 
   async function dbPutVideo(rec) {
@@ -706,7 +743,7 @@
     return null;
   }
 
-  window.ChinoOffline = {
+  window.ZimuOffline = {
     loadDict,
     toSimplified,
     numberedSyllableToMarked,

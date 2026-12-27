@@ -1,0 +1,83 @@
+/* La pantalla de la app de Android TV. Medidas en vw: se ve igual en cualquier tele. Sin gap, inset ni aspect-ratio: hay teles con
+   navegadores de 2019. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: transparent; color: #f3f6fc; font: 1.7vw/1.35 Roboto, "Segoe UI", system-ui, sans-serif; cursor: none; }
+
+/* ---- La biblioteca */
+#biblioteca { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.6vw 4vw 0; background: #0b0f17; }
+header { display: flex; align-items: center; justify-content: space-between; height: 4vw; }
+h1 { display: flex; align-items: center; font-size: 2.3vw; font-weight: 600; letter-spacing: -.01em; }
+h1 img { width: 1.5em; height: 1.5em; margin-right: .4em; }
+h1 b { color: #ff6b70; font-weight: 600; }
+.botones { display: flex; }
+.boton { margin-left: 1.2vw; padding: .75vw 1.6vw; border-radius: .9vw; background: #1a2436; color: #d9e2f0; font-size: 1.5vw; white-space: nowrap; }
+.boton.foco { background: #e5484d; color: #fff; }
+.ventana { position: absolute; top: 7.6vw; left: 0; right: 0; bottom: 0; overflow: hidden; }
+#filas { padding: 0 4vw 3vw; transition: transform .22s ease-out; }
+h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; }
+.fila { display: flex; margin: 0 -.9vw 1.1vw; }
+.video { flex: 0 0 25%; width: 25%; padding: 0 .9vw; }
+.foto { position: relative; height: 0; padding-top: 56.25%; border-radius: .9vw; background: #1a2436 center/cover no-repeat; box-shadow: 0 0 0 0 #fff; transition: transform .16s ease-out; }
+.foco .foto { transform: scale(1.05); box-shadow: 0 0 0 .32vw #fff, 0 1vw 2.6vw rgba(0, 0, 0, .6); }
+.tiempo, .estado { position: absolute; bottom: .6vw; right: .6vw; padding: .1vw .6vw; border-radius: .45vw; background: rgba(0, 0, 0, .8); font-size: 1.2vw; }
+.estado { left: .6vw; right: auto; background: #e5484d; color: #fff; }
+.visto { position: absolute; left: 0; bottom: 0; height: .45vw; border-radius: 0 0 0 .9vw; background: #ff5a5f; }
+.nombre { margin-top: .95vw; height: 3.9vw; overflow: hidden; font-size: 1.45vw; line-height: 1.95vw; color: #c4cfdf; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.foco .nombre { color: #fff; }
+.vacio { max-width: 56vw; margin: 9vw auto 0; text-align: center; font-size: 2vw; color: #b9c4d6; }
+.vacio strong { display: block; margin-bottom: 1vw; font-size: 3vw; color: #fff; }
+
+/* ---- El reproductor */
+#reproductor { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+#arriba { position: absolute; top: 0; left: 0; right: 0; padding: 2.4vw 4vw 5vw; background: linear-gradient(rgba(0, 0, 0, .8), transparent); font-size: 1.9vw; opacity: 0; transition: opacity .2s; }
+#centro { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 1vw 2vw; border-radius: 1vw; background: rgba(0, 0, 0, .75); font-size: 2.2vw; text-align: center; }
+#centro:empty { display: none; }
+#abajo { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4vw 2.6vw; text-align: center; }
+#subtitulos { transition: margin .2s; }
+#subtitulos p { width: -webkit-fit-content; width: fit-content; max-width: 90vw; margin: 0 auto .35vw; padding: .1vw 1.1vw; border-radius: .6vw; background: rgba(0, 0, 0, .62); }
+#subtitulos p:empty { display: none; }
+#zh, .hanzi { font-family: "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; }
+#zh { font-size: 3.7vw; line-height: 1.3; font-weight: 500; }
+#py { font-size: 2.2vw; line-height: 1.35; }
+#tr { font-size: 2.15vw; line-height: 1.35; color: #ffe9a8; }
+.alto:not(.con-barra) #subtitulos { margin-bottom: 9vw; } /* para los videos que ya traen subtitulos en la imagen */
+.chico #zh { font-size: 3vw; } .chico #py { font-size: 1.8vw; } .chico #tr { font-size: 1.8vw; }
+.grande #zh { font-size: 4.6vw; } .grande #py { font-size: 2.7vw; } .grande #tr { font-size: 2.6vw; }
+.enorme #zh { font-size: 5.6vw; } .enorme #py { font-size: 3.2vw; } .enorme #tr { font-size: 3.1vw; }
+.t1 { color: #ff6b6b; } .t2 { color: #7ce07c; } .t3 { color: #6cb8ff; } .t4 { color: #d59bff; } .t5 { color: #c9d2df; }
+.sin-colores .t1, .sin-colores .t2, .sin-colores .t3, .sin-colores .t4, .sin-colores .t5 { color: inherit; }
+#zh .p { padding: 0 .12vw; border-radius: .5vw; }
+#zh .p.foco { background: #fff; color: #0b0f17; }
+#palabra { display: flex; align-items: center; justify-content: center; width: 62vw; margin: 0 auto 1.4vw; padding: 1.2vw 2vw; border-radius: 1.2vw; background: rgba(16, 23, 36, .96); text-align: left; }
+#palabra .hanzi { flex: none; margin-right: 2vw; font-size: 5vw; line-height: 1.2; font-weight: 500; }
+#palabra .datos { min-width: 0; }
+#palabra .py { font-size: 2.2vw; }
+#palabra .py small { margin-left: 1vw; padding: .1vw .7vw; border-radius: .5vw; background: #26334a; color: #b9c4d6; font-size: 1.3vw; }
+#palabra .que { font-size: 1.8vw; color: #dfe6f1; max-height: 5vw; overflow: hidden; }
+#barra { display: flex; align-items: center; margin-top: 1.4vw; font-size: 1.5vw; }
+.riel { flex: 1; height: .5vw; margin: 0 1.2vw; border-radius: .3vw; background: rgba(255, 255, 255, .28); overflow: hidden; }
+#lleno { height: 100%; width: 0; background: #ff5a5f; }
+#teclas { margin-top: 1vw; font-size: 1.45vw; color: #c4cfdf; }
+#teclas b { display: inline-block; min-width: 2.2vw; margin: 0 .5vw 0 1.6vw; padding: 0 .5vw; border-radius: .4vw; background: rgba(255, 255, 255, .92); color: #0b0f17; font-weight: 600; }
+#barra, #teclas { display: none; }
+.con-barra #arriba { opacity: 1; }
+.con-barra #barra { display: flex; }
+.con-teclas #teclas { display: block; }
+.con-barra #abajo { padding-top: 7vw; background: linear-gradient(transparent, rgba(0, 0, 0, .82) 45%); }
+
+/* ---- Las opciones y los cuadros */
+#opciones { position: absolute; top: 0; right: 0; bottom: 0; width: 36vw; padding: 5vw 2.4vw; background: rgba(11, 15, 23, .96); }
+#opciones h2 { padding: 0 1.2vw 1.4vw; font-size: 2.2vw; color: #fff; }
+.con-opciones #abajo { right: 36vw; } /* al lado, así se ve cómo van quedando los subtítulos */
+.opcion { display: flex; justify-content: space-between; margin-bottom: .5vw; padding: 1.1vw 1.2vw; border-radius: .9vw; font-size: 1.65vw; color: #c4cfdf; }
+.opcion.foco { background: #e5484d; color: #fff; }
+.opcion .valor { color: #fff; font-weight: 500; white-space: nowrap; }
+.opcion.foco .valor::before { content: "‹  "; opacity: .75; }
+.opcion.foco .valor::after { content: "  ›"; opacity: .75; }
+#cuadro { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 12vw 20vw 0; background: rgba(6, 9, 15, .93); text-align: center; }
+#cuadro h2 { padding: 0 0 1.4vw; font-size: 3vw; color: #fff; }
+#cuadro p { margin-bottom: 1.4vw; font-size: 1.9vw; color: #c4cfdf; }
+#cuadro .boton { display: inline-block; margin: 1.4vw .7vw 0; font-size: 1.8vw; }
+#aviso { position: absolute; left: 50%; top: 2.4vw; transform: translateX(-50%); max-width: 80vw; padding: 1vw 2vw; border-radius: 1vw; background: #f3f6fc; color: #0b0f17; font-size: 1.7vw; font-weight: 500; text-align: center; box-shadow: 0 1vw 3vw rgba(0, 0, 0, .5); }

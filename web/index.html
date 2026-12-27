@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f17">
-  <title>Zimu Subtitler · Aprender mandarín mirando videos</title>
+  <title>Zimu Stream</title>
   <link rel="manifest" href="/youtube/app.webmanifest">
-  <link rel="icon" href="/youtube/icono-192.png" type="image/png">
-  <link rel="stylesheet" href="/app/styles.css?v=19">
+  <link rel="icon" href="/app/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app/styles.css?v=25">
 </head>
 <body>
   <!-- ==================== PANTALLA DE ACCESO CON CLAVE ==================== -->
@@ -19,8 +19,8 @@
       </div>
     </div>
     <div class="login-card">
-      <div class="login-logo">中</div>
-      <h1>Zimu Subtitler</h1>
+      <img class="login-logo" src="/app/logo.svg" alt="">
+      <h1>Zimu Stream</h1>
       <p class="muted small" id="loginPwdDesc" data-i18n="loginDesc">Ingresá tu clave personal para acceder a tu biblioteca.</p>
       <form id="loginForm" class="login-form">
         <div class="login-input-wrap">
@@ -33,53 +33,44 @@
         <div id="loginError" class="login-error" style="display:none;"></div>
         <button type="submit" class="btn btn-primary btn-block" id="loginSubmitBtn" data-i18n="loginBtn">Entrar</button>
       </form>
-      <p class="muted small" style="margin:14px 0 0;" data-i18n="loginQrHint">Para entrar desde el celular, escaneá el código QR que muestra la ventana de Zimu Subtitler en tu PC.</p>
+      <p class="muted small" style="margin:14px 0 0;" data-i18n="loginQrHint">Para entrar desde el celular, escaneá el código QR que muestra la ventana de Zimu Stream en tu PC.</p>
     </div>
   </section>
 
-  <header class="topbar" id="appTopbar">
+  <header class="topbar" id="appTopbar" style="display:none;">
     <div class="topbar-inner">
       <button type="button" class="brand" id="brandBtn" data-i18n-title="brandTitle">
-        <span class="brand-mark">中</span>
+        <img class="brand-mark" src="/app/logo.svg" alt="">
         <span class="brand-text">
-          <strong>Zimu Subtitler</strong>
-          <small id="brandTagline">中文 · Pinyin · Español</small>
+          <strong>Zimu Stream</strong>
+          <small data-i18n="tagline">Tus videos, con subtítulos</small>
         </span>
       </button>
 
       <div class="topbar-actions">
-        <span class="pill pill-muted" id="dlStatusPill">...</span>
+        <span class="pill" id="dlStatusPill" style="display:none;"></span>
         <div class="segmented lang-switch" id="uiLangSwitch" role="group" aria-label="Language">
           <button type="button" class="seg-btn active" data-ui-lang="es">ES</button>
           <button type="button" class="seg-btn" data-ui-lang="en">EN</button>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="openTvModalBtn">📺 <span class="hide-xs" data-i18n="tvBtnFull">Tele / Stremio</span><span class="show-xs">TV</span></button>
+        <button type="button" class="btn btn-subtle btn-sm" id="settingsBtn">⚙ <span class="hide-xs" data-i18n="settings">Configuración</span></button>
         <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn" style="display:none;" data-i18n="logoutBtn">Salir</button>
       </div>
     </div>
   </header>
 
-  <main class="container" id="appMain">
+  <main class="container" id="appMain" style="display:none;">
     <!-- ==================== VISTA 1: BIBLIOTECA ==================== -->
     <section id="libraryView">
       <div class="hero-card">
         <div class="hero-head">
-          <div>
-            <h1 data-i18n="heroTitle">Tu biblioteca de chino</h1>
-            <p class="muted" data-i18n="heroDesc">Pegá un enlace de YouTube o Bilibili para bajarlo con los 3 subtítulos, o mirá tus videos acá mismo y en Stremio.</p>
-          </div>
-          <div class="tone-legend" aria-label="Tone colors">
-            <span class="t1" data-i18n="tone1">1º</span>
-            <span class="t2" data-i18n="tone2">2º</span>
-            <span class="t3" data-i18n="tone3">3º</span>
-            <span class="t4" data-i18n="tone4">4º</span>
-            <span class="t5" data-i18n="tone5">neutro</span>
-          </div>
+          <h1 data-i18n="heroTitle">¿Qué querés mirar?</h1>
+          <p class="muted" data-i18n="heroDesc">Pegá el link de un video y miralo con subtítulos.</p>
         </div>
 
         <form id="addForm" class="add-form">
           <div class="add-input-wrap">
-            <input id="urlInput" type="url" data-i18n-placeholder="urlPlaceholder" placeholder="Pegá un enlace de YouTube o Bilibili acá..." autocomplete="off" spellcheck="false">
+            <input id="urlInput" type="text" inputmode="url" data-i18n-placeholder="urlPlaceholder" placeholder="Pegá el link de un video..." autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-subtle btn-sm" id="pasteBtn" data-i18n="paste">Pegar</button>
           </div>
           <div class="add-controls">
@@ -91,8 +82,18 @@
             <button type="submit" class="btn btn-primary" id="addSubmitBtn" data-i18n="addVideo">+ Agregar video</button>
           </div>
         </form>
-        <div id="addHint" class="inline-notice" style="display:none;"></div>
+        <div class="add-more">
+          <details class="sites" id="sitesBox"><summary id="sitesSummary"></summary><p class="muted tiny" id="sitesList"></p></details>
+          <button type="button" class="btn-link small solo-pc" id="addLocalBtn" data-i18n="addLocal">📁 Agregar un video de esta PC</button>
+        </div>
+        <div id="copiedBox" class="copied-box" style="display:none;">
+          <span id="copiedText"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="copiedAddBtn" data-i18n="copiedAdd">Agregar</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="copiedCloseBtn" data-i18n-title="copiedClose">✕</button>
+        </div>
+        <div id="addHint" class="inline-notice" role="status" style="display:none;"></div>
         <div id="offlineBanner" class="inline-notice" style="display:none;"></div>
+        <div id="teleBanner" class="inline-notice" style="display:none;"></div>
       </div>
 
       <!-- Descarga activa del descargador local -->
@@ -121,6 +122,11 @@
       <!-- Avisos recientes del descargador -->
       <div id="dlHistoryStrip" class="history-strip" style="display:none;"></div>
 
+      <section id="continueRow" class="continue" style="display:none;">
+        <h2 data-i18n="continueTitle">Seguir viendo</h2>
+        <div id="continueList" class="continue-list"></div>
+      </section>
+
       <!-- Barra de búsqueda y filtros -->
       <div class="lib-toolbar">
         <div class="lib-title-row">
@@ -128,7 +134,7 @@
           <div class="filter-pills" id="statusFilters">
             <button type="button" class="chip active" data-filter="all" data-i18n="filterAll">Todos</button>
             <button type="button" class="chip" data-filter="ready" data-i18n="filterReady">Listos</button>
-            <button type="button" class="chip" data-filter="offline" data-i18n="filterOffline">📱 Sin conexión</button>
+            <button type="button" class="chip no-pc" data-filter="offline" data-i18n="filterOffline">📱 Sin conexión</button>
             <button type="button" class="chip" data-filter="working" data-i18n="filterWorking">En proceso</button>
           </div>
         </div>
@@ -150,7 +156,7 @@
         </div>
         <div class="player-header-actions">
           <button type="button" class="btn btn-subtle btn-sm" id="openDownloadModalBtn" data-i18n="downloadBtn">⬇ Descargar</button>
-          <button type="button" class="btn btn-subtle btn-sm" id="sendAnkiBtn">⚡ Mi Anki</button>
+          <button type="button" class="btn btn-subtle btn-sm solo-chino" id="sendAnkiBtn">⚡ Mi Anki</button>
         </div>
       </div>
 
@@ -165,7 +171,7 @@
               <div class="sub-es" id="ovEs"></div>
             </div>
             <div class="video-empty-state" id="videoMissingState" style="display:none;">
-              <p data-i18n="videoMissing">Este video todavía se está bajando o no tiene archivo local disponible.</p>
+              <p></p>
             </div>
           </div>
 
@@ -185,10 +191,15 @@
               </select>
               <button type="button" class="btn btn-subtle btn-xs" id="fontDownBtn">A-</button>
               <button type="button" class="btn btn-subtle btn-xs" id="fontUpBtn">A+</button>
-              <button type="button" class="btn btn-subtle btn-xs active-toggle" id="toggleColorsBtn" data-i18n="colorsBtn">Colores</button>
+              <button type="button" class="btn btn-subtle btn-xs active-toggle solo-chino" id="toggleColorsBtn" data-i18n="colorsBtn">Colores</button>
               <button type="button" class="btn btn-subtle btn-xs" id="overlayPosBtn" data-i18n-title="posBtnTitle">⬇ Abajo</button>
               <button type="button" class="btn btn-subtle btn-xs" id="fullscreenBtn" data-i18n-title="fullscreenTitle">⛶ <span data-i18n="fullscreenShort">Completa</span></button>
             </div>
+          </div>
+
+          <div class="resume-note" id="resumeNote" style="display:none;">
+            <span id="resumeText"></span>
+            <button type="button" class="btn-link" id="startOverBtn" data-i18n="startOver">Ver desde el principio</button>
           </div>
 
           <!-- Escenario de subtítulos triples debajo del video -->
@@ -200,7 +211,7 @@
                   <button type="button" class="seg-btn active" data-sub-lang="es">ES</button>
                   <button type="button" class="seg-btn" data-sub-lang="en">EN</button>
                 </div>
-                <button type="button" class="btn-link tiny" id="inspectCurrentBtn" data-i18n="inspectWords">🔍 Ver palabras</button>
+                <button type="button" class="btn-link tiny solo-chino" id="inspectCurrentBtn" data-i18n="inspectWords">🔍 Ver palabras</button>
               </div>
             </div>
             <div id="stageLines" class="sub-stage-lines">
@@ -221,11 +232,16 @@
 
           <!-- Controles de estudio -->
           <div class="controls-card">
-            <div class="mode-bar" id="modeBar" role="group" aria-label="Difficulty mode">
+            <div class="mode-bar solo-chino" id="modeBar" role="group" aria-label="Difficulty mode">
               <button type="button" class="mode-btn active" data-mode="completo" data-i18n="modeFull">Completo</button>
               <button type="button" class="mode-btn" data-mode="pinyin" data-i18n="modeNoTrans">Sin traducción</button>
               <button type="button" class="mode-btn" data-mode="espanol" data-i18n="modeNoPinyin">Sin pinyin</button>
               <button type="button" class="mode-btn" data-mode="hanzi" data-i18n="modeHanzi">Solo chino</button>
+            </div>
+            <div class="mode-bar" id="foreignModeBar" role="group" aria-label="Subtitle mode">
+              <button type="button" class="mode-btn active" data-foreign-mode="trad" data-i18n="modeTrans">Solo traducción</button>
+              <button type="button" class="mode-btn" data-foreign-mode="ambos" data-i18n="modeBoth">Original y traducción</button>
+              <button type="button" class="mode-btn" data-foreign-mode="original" data-i18n="modeOriginal">Solo original</button>
             </div>
 
             <div class="playback-bar">
@@ -235,7 +251,7 @@
                 <button type="button" class="btn btn-subtle btn-sm" id="nextCueBtn" data-i18n="nextCue">Siguiente ⏭</button>
               </div>
             </div>
-            <div class="shortcuts-hint" data-i18n="shortcutsHint">Atajos en PC: Espacio pausa · R repetir frase · A / D frase anterior/siguiente · 1–4 cambiar modo</div>
+            <div class="shortcuts-hint" data-i18n="shortcutsHint">Atajos en PC: Espacio pausa · R repetir frase · A / D frase anterior/siguiente · 1, 2, 3… cambiar modo</div>
           </div>
         </div>
 
@@ -243,7 +259,7 @@
         <aside class="study-side">
           <div class="side-tabs">
             <button type="button" class="side-tab active" data-tab="transcript" data-i18n="tabTranscript">📝 Guion</button>
-            <button type="button" class="side-tab" data-tab="vocab"><span data-i18n="tabVocab">🃏 Tarjetas HSK</span> <span class="tab-count" id="vocabTabCount"></span></button>
+            <button type="button" class="side-tab solo-chino" data-tab="vocab"><span data-i18n="tabVocab">🃏 Tarjetas HSK</span> <span class="tab-count" id="vocabTabCount"></span></button>
           </div>
 
           <!-- Tab Guion -->
@@ -311,6 +327,179 @@
         </aside>
       </div>
     </section>
+
+    <!-- ==================== VISTA 3: CONFIGURACIÓN ==================== -->
+    <section id="settingsView" style="display:none;">
+      <div class="player-header">
+        <button type="button" class="btn btn-ghost btn-sm" id="settingsBackBtn" data-i18n="backBtn">← Volver</button>
+        <div class="player-title-wrap"><h2 data-i18n="settings">Configuración</h2></div>
+      </div>
+
+      <div class="settings">
+        <nav class="settings-nav" id="settingsNav">
+          <button type="button" class="solo-pc" data-go="celular"><span>📱</span> <span data-i18n="navPhone">Celular</span></button>
+          <button type="button" data-go="tele"><span>📺</span> <span data-i18n="navTv">Tele</span></button>
+          <button type="button" data-go="stremio"><span>🎬</span> <span>Stremio</span></button>
+          <button type="button" data-go="subtitulos"><span>💬</span> <span data-i18n="navSubs">Subtítulos</span></button>
+          <button type="button" data-go="videos"><span>📁</span> <span data-i18n="navVideos">Videos</span></button>
+          <button type="button" class="solo-pc" data-go="pc"><span>💻</span> <span data-i18n="navPc">Esta PC</span></button>
+        </nav>
+
+        <div class="settings-body">
+          <div class="settings-page solo-pc" data-page="celular">
+            <div class="card">
+              <h3 data-i18n="phoneTitle">Conectá tu celular</h3>
+              <div class="phone-link">
+                <div class="qr-box" id="phoneQr"></div>
+                <div class="grow">
+                  <ol class="steps">
+                    <li><span data-i18n="phoneStep1">En el celular, abrí</span> <strong>zimu.stream</strong> <span data-i18n="phoneStep1b">e instalá la app para Android.</span></li>
+                    <li data-i18n="phoneStep2">Abrila y tocá «Escanear código QR de tu PC».</li>
+                  </ol>
+                  <p class="muted small" data-i18n="phoneNote">Se escanea una sola vez y anda desde cualquier lado, con Wi-Fi o con datos. La PC tiene que estar prendida.</p>
+                  <p class="small status" id="phoneStatus" role="status"></p>
+                  <div class="row-gap wrap">
+                    <button type="button" class="btn btn-subtle btn-sm" id="phoneCopyBtn" data-i18n="phoneCopy">Copiar enlace</button>
+                    <button type="button" class="btn btn-subtle btn-sm" id="phonePauseBtn"></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="phoneRenewBtn" data-i18n="phoneRenew">Cambiar el código</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-page" data-page="tele">
+            <div class="card">
+              <h3 data-i18n="teleTitle">Zimu Stream en tu Android TV</h3>
+              <p class="small"><span data-i18n="teleHowPre">En la tele, bajá la app «Downloader» de Google Play, abrila y escribí</span> <strong>zimu.stream/tv</strong>. <span data-i18n="teleHowPost">Después abrí Zimu Stream en la tele y conectala acá.</span></p>
+              <div id="teleList"></div>
+              <details class="tele-help">
+                <summary data-i18n="teleHelp">¿No aparece tu tele?</summary>
+                <p class="muted tiny" data-i18n="teleHelpText">La tele y la PC tienen que estar en la misma red. Si igual no aparece, copiá la dirección que muestra la tele:</p>
+                <form id="teleIpForm" class="row-gap">
+                  <input id="teleIp" type="text" inputmode="decimal" autocomplete="off" placeholder="192.168.0.10">
+                  <button type="submit" class="btn btn-subtle btn-sm" data-i18n="teleSearch">Buscar</button>
+                </form>
+              </details>
+            </div>
+          </div>
+
+          <div class="settings-page" data-page="stremio">
+            <div class="card">
+              <h3 data-i18n="stremioTitle">Los subtítulos de Zimu Stream, también en Stremio</h3>
+              <p class="small" data-i18n="stremioHow">Abrí Stremio con tu cuenta (la misma de tu tele) y tocá el botón. Es un solo addon, con todas las opciones y tu fila de videos:</p>
+              <div class="stremio-pills">
+                <span class="stremio-pill" id="tvPillAll">中文 + Pinyin + Español</span>
+                <span class="stremio-pill">中文 + Pinyin</span>
+                <span class="stremio-pill" id="tvPillTrans">中文 + Español</span>
+                <span class="stremio-pill" data-i18n="tvPillOnly">中文 solo</span>
+                <span class="stremio-pill" id="tvPillOnTime">Español a tiempo</span>
+                <span class="stremio-pill" data-i18n="tvPillRow">🎬 Tu fila «Zimu Stream»</span>
+              </div>
+              <div class="stremio-install">
+                <div class="qr-box qr-sm solo-pc" id="stremioQr"></div>
+                <div class="grow">
+                  <a id="stremioPrimaryBtn" class="btn btn-primary btn-block" href="#" target="_blank" rel="noopener" data-i18n="tvPrimaryBtn">📺 Instalar Zimu Stream en Stremio</a>
+                  <p class="muted tiny solo-pc" data-i18n="stremioQrNote">O escaneá el código con el celular donde tenés Stremio abierto.</p>
+                  <p class="tiny warn" id="stremioAddrNote" style="display:none;"></p>
+                </div>
+              </div>
+              <p class="muted tiny" id="tvOrderNote"></p>
+            </div>
+            <div class="card">
+              <div class="row-between wrap">
+                <h3 data-i18n="onTimeTitle">Películas y series con el subtítulo a tiempo</h3>
+                <button type="button" class="btn btn-subtle btn-sm" id="rdBtn">Conectar RealDebrid</button>
+              </div>
+              <p class="muted small" id="onTimeHelp"></p>
+              <p class="small" id="rdStatus" role="status"></p>
+              <a class="btn btn-primary btn-block" id="rdLink" href="#" target="_blank" rel="noopener" style="display:none;"></a>
+            </div>
+          </div>
+
+          <div class="settings-page" data-page="subtitulos">
+            <div class="card">
+              <div class="setting-row">
+                <div class="grow"><strong data-i18n="tvLangLabel">Traducción en la tele y en Anki</strong></div>
+                <div class="segmented" id="tvLangSwitch" role="group" aria-label="TV translation language">
+                  <button type="button" class="seg-btn active" data-tv-lang="es">Español</button>
+                  <button type="button" class="seg-btn" data-tv-lang="en">English</button>
+                </div>
+              </div>
+              <label class="setting-row">
+                <div class="grow"><strong data-i18n="iaLabel">Traducir con inteligencia artificial</strong><p class="muted small" id="iaStatus"></p></div>
+                <input type="checkbox" class="switch" id="iaToggle" checked>
+              </label>
+              <div class="setting-row">
+                <div class="grow"><strong data-i18n="tonesTitle">Los colores del pinyin</strong><p class="muted small" data-i18n="tonesHelp">Cada color es un tono del mandarín.</p></div>
+                <div class="tone-legend" aria-label="Tone colors">
+                  <span class="t1" data-i18n="tone1">1º</span>
+                  <span class="t2" data-i18n="tone2">2º</span>
+                  <span class="t3" data-i18n="tone3">3º</span>
+                  <span class="t4" data-i18n="tone4">4º</span>
+                  <span class="t5" data-i18n="tone5">neutro</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-page" data-page="videos">
+            <div class="card">
+              <div class="setting-row">
+                <div class="grow">
+                  <strong data-i18n="folderTitle">Tu carpeta de videos</strong>
+                  <p class="muted small" data-i18n="folderHelp">Todo video que guardes ahí aparece solo en tu biblioteca.</p>
+                  <code id="localFolderCode"></code>
+                </div>
+                <div class="row-gap solo-pc">
+                  <button type="button" class="btn btn-subtle btn-sm" id="folderOpenBtn" data-i18n="openBtn">Abrir</button>
+                  <button type="button" class="btn btn-subtle btn-sm" id="folderChangeBtn" data-i18n="changeBtn">Cambiar</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="grow">
+                  <strong data-i18n="playlistTitle">Una playlist de YouTube que se baja sola</strong>
+                  <p class="muted small" data-i18n="playlistHelp">Lo que le agregues desde YouTube aparece acá con sus subtítulos.</p>
+                  <form id="playlistForm" class="row-gap">
+                    <input id="playlistInput" type="text" inputmode="url" data-i18n-placeholder="playlistPlaceholder" placeholder="Link de tu playlist pública u oculta">
+                    <button type="submit" class="btn btn-subtle btn-sm" data-i18n="saveBtn">Guardar</button>
+                  </form>
+                </div>
+              </div>
+              <label class="setting-row solo-pc">
+                <div class="grow"><strong data-i18n="hdTitle">Descargas en alta calidad</strong><p class="muted small" id="hdStatus"></p></div>
+                <input type="checkbox" class="switch" id="hdToggle">
+              </label>
+              <div class="setting-row solo-pc">
+                <div class="grow"><strong data-i18n="browserTitle">Navegador para YouTube</strong></div>
+                <select id="browserSelect" class="select-sm"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-page solo-pc" data-page="pc">
+            <div class="card">
+              <label class="setting-row">
+                <div class="grow"><strong data-i18n="awakeTitle">Mantener la PC despierta</strong><p class="muted small" data-i18n="awakeHelp">Para que el celular y la tele no se queden sin videos. La pantalla se puede apagar igual.</p></div>
+                <input type="checkbox" class="switch" id="awakeToggle">
+              </label>
+              <label class="setting-row">
+                <div class="grow"><strong data-i18n="startTitle">Abrir Zimu Stream al prender la PC</strong><p class="muted small" data-i18n="startHelp">Queda en segundo plano, con el ícono 字 al lado del reloj.</p></div>
+                <input type="checkbox" class="switch" id="startToggle">
+              </label>
+              <div class="setting-row">
+                <div class="grow"><strong id="versionText"></strong><p class="muted small" id="versionHelp"></p></div>
+                <button type="button" class="btn btn-primary btn-sm" id="updateBtn" data-i18n="updateBtn" style="display:none;">Actualizar ahora</button>
+              </div>
+              <div class="setting-row links">
+                <a class="btn-link small" href="https://zimu.stream/" target="_blank" rel="noopener" data-i18n="siteLink">Página de Zimu Stream</a>
+                <a class="btn-link small" href="/app/" target="_blank" rel="noopener" data-i18n="browserLink">Abrir en el navegador</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- ==================== MODAL: DESCARGAR VIDEO / SRT / ANKI ==================== -->
@@ -322,7 +511,7 @@
       </div>
       <p class="muted small" id="dlModalVideoTitle"></p>
 
-      <div class="modal-section" id="dlOfflineSection">
+      <div class="modal-section no-pc" id="dlOfflineSection">
         <div class="section-mini-title" data-i18n="dlSecOffline">Guardar en este dispositivo (sin conexión)</div>
         <button type="button" id="dlOfflineSaveBtn" class="btn btn-subtle btn-block" data-i18n="saveOfflineBtn">📥 Guardar para ver sin conexión</button>
         <div id="dlOfflineProgress" class="progress-track" style="display:none; margin-top:8px;"><div class="progress-fill" id="dlOfflineFill"></div></div>
@@ -367,74 +556,24 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: TELE / STREMIO Y AJUSTES ==================== -->
-  <div class="modal-bg" id="tvModal" style="display:none;">
-    <div class="modal modal-lg">
-      <div class="row-between">
-        <h3 data-i18n="tvModalTitle">📺 Conectar con Stremio (TV)</h3>
-        <button type="button" class="btn btn-ghost btn-sm" data-close-modal="tvModal">✕</button>
+  <!-- ==================== PREGUNTA ANTES DE ALGO QUE NO SE DESHACE ==================== -->
+  <div class="modal-bg" id="askModal" style="display:none;">
+    <div class="modal modal-ask" role="alertdialog" aria-labelledby="askText">
+      <p id="askText"></p>
+      <div class="ask-actions">
+        <button type="button" class="btn btn-ghost" id="askNoBtn" data-i18n="cancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="askYesBtn"></button>
       </div>
-
-      <div class="stremio-hero-box">
-        <p class="small" style="margin:0 0 10px;" data-i18n="tvSimpleSteps">Abrí Stremio con tu cuenta iniciada (la misma de tu tele) y tocá el botón de abajo. Instala los 4 modos de subtítulos y tu fila «Zimu Subtitler» de una sola vez:</p>
-        <div class="stremio-pills">
-          <span class="stremio-pill" id="tvPillAll">中文 + Pinyin + Español</span>
-          <span class="stremio-pill">中文 + Pinyin</span>
-          <span class="stremio-pill" id="tvPillTrans">中文 + Español</span>
-          <span class="stremio-pill">中文 solo</span>
-          <span class="stremio-pill" id="tvPillOnTime">Español a tiempo</span>
-          <span class="stremio-pill" data-i18n="tvPillRow">🎬 Tu fila «Zimu Subtitler»</span>
-        </div>
-        <a id="stremioPrimaryBtn" class="btn btn-primary btn-block" href="#" target="_blank" rel="noopener" data-i18n="tvPrimaryBtn">📺 Instalar Zimu Subtitler en Stremio</a>
-        <p class="muted tiny" style="margin:10px 0 0; text-align:center;" id="tvOrderNote">En la tele, en Subtítulos, son cuatro renglones seguidos: «Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), «Chinoesp» (chino y español) y «Chino» (solo chino). En tus videos, Chinotri se pone solo: es el renglón «English».</p>
-        <p class="tiny" id="stremioAddrNote" style="display:none; margin:8px 0 0; text-align:center; color:#e3b341;"></p>
-      </div>
-
-      <div class="tv-settings">
-        <div class="row-between">
-          <span class="small" data-i18n="tvLangLabel">Traducción en la tele y en Anki</span>
-          <div class="segmented" id="tvLangSwitch" role="group" aria-label="TV translation language">
-            <button type="button" class="seg-btn active" data-tv-lang="es">Español</button>
-            <button type="button" class="seg-btn" data-tv-lang="en">English</button>
-          </div>
-        </div>
-        <label class="row-between tv-ia">
-          <span class="small" data-i18n="iaLabel">Traducir con inteligencia artificial en la PC</span>
-          <input type="checkbox" id="iaToggle" checked>
-        </label>
-        <p class="muted tiny" id="iaStatus" style="margin:4px 0 0;"></p>
-      </div>
-
-      <div class="tv-settings on-time">
-        <div class="row-between">
-          <span class="small" data-i18n="onTimeTitle">Películas y series con el subtítulo a tiempo</span>
-          <button type="button" class="btn btn-subtle btn-sm" id="rdBtn">Conectar RealDebrid</button>
-        </div>
-        <p class="muted tiny" id="onTimeHelp" style="margin:0;"></p>
-        <p class="tiny" id="rdStatus" role="status" style="margin:0;"></p>
-        <a class="btn btn-primary btn-block" id="rdLink" href="#" target="_blank" rel="noopener" style="display:none;"></a>
-      </div>
-
-      <details class="modal-details">
-        <summary data-i18n="tvLibSettings">Ajustes de tu biblioteca (carpeta y playlist automática)</summary>
-        <div style="margin-top:12px;">
-          <div class="section-mini-title" data-i18n="tvFolderTitle">Carpeta sincronizada en tu PC</div>
-          <p class="muted small" style="margin-top:4px;"><span data-i18n="tvFolderPrefix">Todo video que guardes en</span> <code id="localFolderCode"></code> <span data-i18n="tvFolderSuffix">aparece solo acá y en Zimu Subtitler de Stremio.</span></p>
-        </div>
-        <div style="margin-top:14px;">
-          <div class="section-mini-title" data-i18n="tvPlaylistTitle">Playlist de YouTube automática (opcional)</div>
-          <form id="playlistForm" class="row-gap" style="margin-top:6px;">
-            <input id="playlistInput" type="url" data-i18n-placeholder="playlistPlaceholder" placeholder="Enlace de tu playlist pública u oculta">
-            <button type="submit" class="btn btn-subtle btn-sm" data-i18n="saveBtn">Guardar</button>
-          </form>
-        </div>
-      </details>
     </div>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/offline.js?v=19"></script>
-  <script src="/app/app.js?v=19"></script>
+  <script src="/app/offline.js?v=25"></script>
+  <script src="/app/enlaces.js?v=25"></script>
+  <script src="/app/formatos.js?v=25"></script>
+  <script src="/app/vistos.js?v=25"></script>
+  <script src="/app/ajustes.js?v=25"></script>
+  <script src="/app/app.js?v=25"></script>
 </body>
 </html>

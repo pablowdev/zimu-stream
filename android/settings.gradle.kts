@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ChinoTV"
+rootProject.name = "ZimuStream"
 include(":app")
