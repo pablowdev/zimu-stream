@@ -69,7 +69,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.3.0"
+VERSION = "3.3.1"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 

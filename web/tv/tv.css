@@ -22,6 +22,10 @@ h1 b { color: var(--accent-text); font-weight: 600; }
 .botones { display: flex; }
 .boton { margin-left: 1.2vw; padding: .75vw 1.6vw; border-radius: .9vw; background: var(--card); color: var(--soft); font-size: 1.5vw; white-space: nowrap; }
 .boton.foco { background: var(--accent); color: #fff; }
+.boton.dibujo { display: flex; align-items: center; justify-content: center; width: 3.5vw; padding: 0; }
+.dibujo svg { width: 1.9vw; height: 1.9vw; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.luna, [data-tema="claro"] .sol { display: none; }
+[data-tema="claro"] .luna { display: block; }
 .ventana { position: absolute; top: 7.6vw; left: 0; right: 0; bottom: 0; overflow: hidden; }
 #filas { padding: 0 4vw 3vw; transition: transform .22s ease-out; }
 h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: var(--muted); }

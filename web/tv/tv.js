@@ -11,7 +11,7 @@
 
   const TEXTOS = {
     es: {
-      buscar: "Buscar un video", claros: "Colores claros", oscuros: "Colores oscuros", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
+      buscar: "Buscar un video", colores: "Colores claros u oscuros", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
       vacioTitulo: "Todavía no tenés videos", vacioTexto: "Buscá uno acá, en la PC o desde el celular: en YouTube, Bilibili y más sitios.",
       bajaAhora: "Bajando en tu PC", preparando: "Preparando", error: "No se pudo", noEsta: "Este video todavía se está preparando en tu PC.",
       sinSubs: "Los subtítulos se están preparando. Aparecen solos.", cargando: "Cargando…", esperando: "Esperando a tu PC…",
@@ -34,7 +34,7 @@
       ayudaPausaOtro: "<b>←</b><b>→</b>frase por frase<b>OK</b>seguir<b>↓</b>opciones",
     },
     en: {
-      buscar: "Search for a video", claros: "Light colors", oscuros: "Dark colors", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
+      buscar: "Search for a video", colores: "Light or dark colors", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
       vacioTitulo: "You don't have any videos yet", vacioTexto: "Search for one here, on your PC or from your phone: YouTube, Bilibili and more sites.",
       bajaAhora: "Downloading on your PC", preparando: "Getting ready", error: "It didn't work", noEsta: "Your PC is still getting this video ready.",
       sinSubs: "Subtitles are being prepared. They will show up on their own.", cargando: "Loading…", esperando: "Waiting for your PC…",
@@ -102,6 +102,8 @@
   function boton(texto, id, hacer) {
     return { el: nuevo("div", "boton", texto), id, hacer };
   }
+  // Los mismos dibujos que en la PC, el celular y la página. tv.css muestra uno: el sol lleva a los colores claros y la luna a los oscuros
+  const SOL_Y_LUNA = '<svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="luna" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg>';
 
   function tarjeta(v) {
     const el = nuevo("div", "video"), foto = nuevo("div", "foto");
@@ -127,8 +129,10 @@
     const arriba = [];
     if (act.latest && (act.stage === "downloading" || act.stage === "installing") && act.asked) arriba.push(boton(T.bajando.replace("{x}", act.pct || 0), "actualizar", () => {}));
     else if (act.latest && ["available", "downloading", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => (act.allowed ? app.actualizar() : cuadroPermiso())));
-    const colores = () => T[window.ZimuTema.actual() === "claro" ? "oscuros" : "claros"];
-    const tema = boton(colores(), "tema", () => { window.ZimuTema.cambiar(); tema.el.textContent = colores(); });
+    const tema = boton("", "tema", () => window.ZimuTema.cambiar());
+    tema.el.classList.add("dibujo");
+    tema.el.title = T.colores;
+    tema.el.innerHTML = SOL_Y_LUNA;
     arriba.push(tema, boton(T.buscar, "buscar", cuadroBuscar)); // buscar va al final: es donde cae el control al subir
     llenar($("botones"), ...arriba.map((b) => b.el));
 
