@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.UiModeManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -57,6 +58,7 @@ class TvActivity : AppCompatActivity() {
     private var wifiLock: WifiManager.MulticastLock? = null
 
     private lateinit var waiting: LinearLayout
+    private lateinit var waitLogo: TextView
     private lateinit var waitTitle: TextView
     private lateinit var waitNumber: TextView
     private lateinit var waitText: TextView
@@ -179,6 +181,10 @@ class TvActivity : AppCompatActivity() {
         @JavascriptInterface fun actualizar() = runOnUiThread { AppUpdater.update(this@TvActivity) }
         @JavascriptInterface fun escribir(title: String) = runOnUiThread { askText(title) }
         @JavascriptInterface fun salir() = runOnUiThread { finish() }
+        @JavascriptInterface fun tema(name: String) {
+            Tema(this@TvActivity).keep(name)
+            runOnUiThread { colorWaiting() }
+        }
     }
 
     /** Un cuadro de Android para escribir: con el control remoto es lo unico que abre bien el teclado de la tele. */
@@ -259,42 +265,51 @@ class TvActivity : AppCompatActivity() {
     }
 
     private fun buildWaiting(): View {
-        fun text(size: Float, color: String, bold: Boolean = false) = TextView(this).apply {
+        fun text(size: Float, bold: Boolean = false) = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, size)
-            setTextColor(Color.parseColor(color))
             if (bold) typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setLineSpacing(0f, 1.25f)
         }
         fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-        val logo = text(20f, "#E5484D", bold = true).apply { text = getString(R.string.app_name) }
-        waitTitle = text(32f, "#F3F6FC", bold = true)
-        waitNumber = text(72f, "#FFFFFF", bold = true).apply { letterSpacing = 0.12f }
-        waitText = text(20f, "#B9C4D6")
-        waitFoot = text(15f, "#93A1B8")
+        waitLogo = text(20f, bold = true).apply { text = getString(R.string.app_name) }
+        waitTitle = text(32f, bold = true)
+        waitNumber = text(72f, bold = true).apply { letterSpacing = 0.12f }
+        waitText = text(20f)
+        waitFoot = text(15f)
         otherPc = Button(this).apply {
             setText(R.string.tv_other_pc)
             isAllCaps = false
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f)
-            setTextColor(Color.WHITE)
             setPadding(dp(24), dp(10), dp(24), dp(10))
-            fun shape(color: String) = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(Color.parseColor(color)) }
-            background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), shape("#E5484D"))
-                addState(intArrayOf(), shape("#202C42"))
-            }
             setOnClickListener { link?.welcoming = true; paint() }
         }
         waiting = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#0B0F17"))
             setPadding(dp(60), dp(30), dp(60), dp(30))
-            for ((v, top) in listOf(logo to 0, waitTitle to 14, waitNumber to 8, waitText to 14, otherPc to 22, waitFoot to 26)) {
+            for ((v, top) in listOf(waitLogo to 0, waitTitle to 14, waitNumber to 8, waitText to 14, otherPc to 22, waitFoot to 26)) {
                 addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(top) })
             }
         }
+        colorWaiting()
         return waiting
+    }
+
+    /** Con los colores elegidos en la pantalla (web/tema.js). */
+    private fun colorWaiting() {
+        val tema = Tema(this)
+        waiting.setBackgroundColor(tema.background)
+        waitLogo.setTextColor(tema.accentText)
+        for (v in listOf(waitTitle, waitNumber)) v.setTextColor(tema.text)
+        waitText.setTextColor(tema.soft)
+        waitFoot.setTextColor(tema.muted)
+        fun shape(color: Int) = GradientDrawable().apply { cornerRadius = 12 * resources.displayMetrics.density; setColor(color) }
+        otherPc.background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), shape(tema.accent))
+            addState(intArrayOf(), shape(tema.card))
+        }
+        otherPc.setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(Color.WHITE, tema.text)))
     }
 
     private fun tvName(): String {

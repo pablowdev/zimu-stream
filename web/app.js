@@ -3,13 +3,16 @@
 
   const I18N = {
     es: {
-      tagline: "Tus videos, con subtítulos",
+      tagline: "Aprendé chino mirando videos",
       brandTitle: "Volver al inicio",
+      langTitle: "Cambiar a inglés",
+      themeTitle: "Colores claros u oscuros",
+      transBtn: (x) => `Traducción: ${x}`,
       dlAddonOnly: "● Modo básico",
       dlAddonOnlyShort: "● Básico",
       dlAddonOnlyTitle: "Las descargas en alta calidad están apagadas. Se prenden en Configuración > Videos, en Zimu Stream de tu PC.",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos.",
+      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos en chino, pinyin y español.",
       addLocal: "📁 Agregar un video de esta PC",
       urlPlaceholder: "Buscá un video o pegá su link...",
       sitesSummary: (a, n) => `Sirven ${a} y ${n} sitios más`,
@@ -166,13 +169,16 @@
       stateMap: { "en cola": "En cola", "descargando": "Bajando", "subtitulos": "Subtítulos", "listo": "Listo", "error": "Error" },
     },
     en: {
-      tagline: "Your videos, with subtitles",
+      tagline: "Learn Chinese by watching videos",
       brandTitle: "Back to home",
+      langTitle: "Switch to Spanish",
+      themeTitle: "Light or dark colors",
+      transBtn: (x) => `Translation: ${x}`,
       dlAddonOnly: "● Basic mode",
       dlAddonOnlyShort: "● Basic",
       dlAddonOnlyTitle: "High quality downloads are off. Turn them on in Settings > Videos, in Zimu Stream on your PC.",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Search for it or paste its link, and watch it with subtitles.",
+      heroDesc: "Search for it or paste its link, and watch it with Chinese, pinyin and English subtitles.",
       addLocal: "📁 Add a video from this PC",
       urlPlaceholder: "Search for a video or paste its link...",
       sitesSummary: (a, n) => `Works with ${a} and ${n} more sites`,
@@ -481,15 +487,9 @@
     document.querySelectorAll("[data-i18n-title]").forEach((el) => {
       el.title = t(el.dataset.i18nTitle);
     });
-    document.querySelectorAll("#uiLangSwitch .seg-btn, #loginLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.uiLang === state.uiLang);
-    });
-    document.querySelectorAll("#subLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.subLang === state.subLang);
-    });
-    document.querySelectorAll("#dlLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.dlLang === state.dlLang);
-    });
+    document.querySelectorAll("[data-lang-now]").forEach((el) => { el.textContent = state.uiLang.toUpperCase(); });
+    $("subLangBtn").textContent = t("transBtn", state.subLang.toUpperCase());
+    $("dlLangSelect").value = state.dlLang;
     const posBtn = $("overlayPosBtn");
     if (posBtn) posBtn.textContent = state.overlayPos === "top" ? t("posTop") : t("posBottom");
 
@@ -1664,9 +1664,7 @@
     const mp4 = $("dlMp4Link");
     mp4.href = isLocalOrOff ? "#" : `/api/web/video/${encodeURIComponent(vid)}/download/mp4`;
     mp4.style.display = (!isLocalOrOff && v.has_video) ? "inline-flex" : "none";
-    document.querySelectorAll("#dlLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.dlLang === state.dlLang);
-    });
+    $("dlLangSelect").value = state.dlLang;
     const posBtn = $("overlayPosBtn");
     if (posBtn) posBtn.textContent = state.overlayPos === "top" ? t("posTop") : t("posBottom");
     updateOfflineModalBtn(v);
@@ -1714,14 +1712,8 @@
     });
     $("backToLibBtn").addEventListener("click", closeVideo);
 
-    $("uiLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-ui-lang]");
-      if (btn) setUiLanguage(btn.dataset.uiLang);
-    });
-    $("loginLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-ui-lang]");
-      if (btn) setUiLanguage(btn.dataset.uiLang);
-    });
+    document.querySelectorAll("[data-lang-btn]").forEach((b) => b.addEventListener("click", () => setUiLanguage(state.uiLang === "en" ? "es" : "en")));
+    document.querySelectorAll("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => window.ZimuTema.cambiar()));
     $("togglePwdVisBtn").addEventListener("click", () => {
       const inp = $("loginPasswordInput");
       inp.type = inp.type === "password" ? "text" : "password";
@@ -1769,18 +1761,10 @@
       showLoginScreen();
     });
 
-    $("subLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-sub-lang]");
-      if (btn) setSubLanguage(btn.dataset.subLang);
-    });
+    $("subLangBtn").addEventListener("click", () => setSubLanguage(state.subLang === "en" ? "es" : "en"));
 
-    $("dlLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-dl-lang]");
-      if (!btn) return;
-      state.dlLang = btn.dataset.dlLang;
-      document.querySelectorAll("#dlLangSwitch .seg-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.dlLang === state.dlLang);
-      });
+    $("dlLangSelect").addEventListener("change", (e) => {
+      state.dlLang = e.target.value;
       updateDownloadLinks();
     });
 

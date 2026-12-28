@@ -57,6 +57,7 @@ PUBLIC_PATHS = {
 _JS = "application/javascript; charset=utf-8"
 APP_FILES = {  # la interfaz: la ventana de la PC y el navegador
     "/app/styles.css": ("styles.css", "text/css; charset=utf-8"),
+    "/app/tema.js": ("tema.js", _JS),
     "/app/app.js": ("app.js", _JS),
     "/app/ajustes.js": ("ajustes.js", _JS),
     "/app/enlaces.js": ("enlaces.js", _JS),
@@ -711,19 +712,20 @@ def stremio_own(srv, base, vid, android):
     return subs
 
 
-# Lo que el addon cuenta de sí mismo. Lo más importante va primero: en la lista de addons de Stremio entran los primeros renglones.
+# Lo que el addon cuenta de sí mismo. Lo más importante va primero, el chino: en la lista de addons de Stremio entran los primeros renglones.
 # Stremio guarda este texto al instalar: lo nuevo se ve cuando se vuelve a instalar.
 STREMIO_TEXTS = {
     "es": {
         "does": [
-            ("Subtítulos a tiempo, siempre", "En cualquier película o serie y en {langs} idiomas: acomoda los que están corridos, los traduce con IA si solo "
-                                             "hay en otro idioma y, si no hay ninguno, los crea escuchando el video. Con o sin RealDebrid."),
             ("Para aprender chino", "中文 + Pinyin + Español, 中文 + Pinyin, 中文 + Español o 中文 solo, con un color para cada tono."),
             ("Tus videos", "Una fila con los que agregaste de YouTube, Bilibili, TikTok y {more} sitios más, y con tus propias películas."),
+            ("Subtítulos a tiempo", "En cualquier película o serie y en {langs} idiomas: acomoda los que están corridos, los traduce con IA si solo "
+                                             "hay en otro idioma y, si no hay ninguno, los crea escuchando el video. "
+                                             "Si usás RealDebrid, conectalo una vez en la configuración para que también pueda crearlos."),
         ],
         "modes": "Los ves como más te sirva, con un color para cada tono:",
         "pc": "Lo prepara todo tu PC, que tiene que estar prendida. Las apps para la PC, la tele y el celular están en zimu.stream.",
-        "title": "En Stremio, elegí Zimu Stream y olvidate de buscar subtítulos",
+        "title": "Zimu Stream también en Stremio",
         "how": "Entrá a Stremio con tu cuenta, la misma de tu tele, y tocá el botón. Es un solo addon y se instala una sola vez.",
         "button": "📺 Instalar Zimu Stream en Stremio",
         "had": "¿Ya lo tenías? Tocá el mismo botón y después «Actualizar».",
@@ -738,14 +740,15 @@ STREMIO_TEXTS = {
     },
     "en": {
         "does": [
-            ("Subtitles in sync, always", "In any movie or show and in {langs} languages: it syncs the ones that are off, translates them with AI if they only "
-                                          "exist in another language and, if there are none, creates them by listening to the video. With or without RealDebrid."),
             ("For learning Chinese", "中文 + Pinyin + English, 中文 + Pinyin, 中文 + English or 中文 only, with a color for each tone."),
             ("Your videos", "A row with the ones you added from YouTube, Bilibili, TikTok and {more} more sites, and your own movies."),
+            ("Subtitles in sync", "In any movie or show and in {langs} languages: it syncs the ones that are off, translates them with AI if they only "
+                                          "exist in another language and, if there are none, creates them by listening to the video. "
+                                          "If you use RealDebrid, connect it once in the settings so it can create them too."),
         ],
         "modes": "See them the way that suits you, with a color for each tone:",
         "pc": "Your PC does all the work, so it has to be on. Get the PC, TV and phone apps at zimu.stream.",
-        "title": "In Stremio, pick Zimu Stream and stop hunting for subtitles",
+        "title": "Zimu Stream in Stremio too",
         "how": "Open Stremio with your account, the same one as your TV, and tap the button. It's a single addon and you install it just once.",
         "button": "📺 Install Zimu Stream in Stremio",
         "had": "Already have it? Tap the same button and then “Upgrade”.",
@@ -807,32 +810,35 @@ def _stremio_install_page(srv, base, is_remote=False):
     primary, says = _stremio_addons(srv, base, is_remote)[0], STREMIO_TEXTS[srv.idioma()]
     esc, lengua = html.escape, {"es": "Español", "en": "English"}[srv.idioma()]
     tags = "".join(f'<span class="tag">{esc(x)}</span>' for x in (f"中文 + Pinyin + {lengua}", "中文 + Pinyin", f"中文 + {lengua}", says["only"]))
-    does = "".join(f'<li><span class="icon">{icon}</span><div><b>{esc(title)}</b>{esc(says["modes"] if n == 1 else text)}{"<br>" + tags if n == 1 else ""}</div></li>'
-                   for n, (icon, (title, text)) in enumerate(zip("⏱️ 字 🎬".split(), _stremio_does(srv))))
+    does = "".join(f'<li><span class="icon">{icon}</span><div><b>{esc(title)}</b>{esc(text if n else says["modes"])}{"" if n else "<br>" + tags}</div></li>'
+                   for n, (icon, (title, text)) in enumerate(zip("字 🎬 ⏱️".split(), _stremio_does(srv))))
     aviso = says.get(primary["direccion"], "")
     aviso = f'<p class="note warn">{esc(aviso)}</p>' if aviso else ""
     return f"""<!doctype html><html lang="{srv.idioma()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0f17">
+<meta name="theme-color" content="#262624">
+<script src="/app/tema.js?v=32"></script>
 <title>{esc(says["title"])}</title>
 <style>
-body{{margin:0;background:#0b0f17;color:#f3f6fc;font-family:system-ui,-apple-system,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}}
-.card{{width:100%;max-width:540px;background:#121824;border:1px solid #243045;border-radius:16px;padding:24px}}
+:root{{--bg:#262624;--card:#30302e;--tag:#3a3a37;--line:rgba(245,240,225,.14);--text:#f5f3ec;--muted:#b8b4a8;--accent:#c44e3c;--over:#cb5644;--mark:#f09a83;--warn:#e3bb6b;color-scheme:dark}}
+:root[data-tema="claro"]{{--bg:#f0eee6;--card:#faf9f5;--tag:#ebe8dd;--line:rgba(61,53,36,.16);--text:#2b2a26;--muted:#635f55;--accent:#b8442f;--over:#a33a27;--mark:#a83c28;--warn:#7d5310;color-scheme:light}}
+body{{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}}
+.card{{width:100%;max-width:540px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}}
 .brand{{display:flex;align-items:center;gap:10px;margin-bottom:14px}}
 .brand img{{width:36px;height:36px}}
 h1{{margin:0;font-size:1.25rem}}
-p,li{{color:#93a1b8;line-height:1.5;font-size:.94rem}}
+p,li{{color:var(--muted);line-height:1.5;font-size:.94rem}}
 p{{margin:8px 0 14px}}
 ul{{list-style:none;margin:18px 0;padding:0}}
 li{{display:flex;gap:12px;margin:0 0 14px}}
-li b{{display:block;color:#f3f6fc}}
-.icon{{flex:none;width:26px;text-align:center;font-size:1.1rem;color:#e5484d;font-weight:700}}
-.tag{{display:inline-block;background:#182132;border:1px solid #243045;border-radius:999px;padding:3px 10px;margin:8px 6px 0 0;font-size:.8rem;color:#dce6f7}}
-.btn{{display:block;text-align:center;padding:13px 18px;border-radius:11px;background:#e5484d;color:#fff;text-decoration:none;font-weight:700;font-size:1rem}}
-.btn:hover{{background:#f0555a}}
+li b{{display:block;color:var(--text)}}
+.icon{{flex:none;width:26px;text-align:center;font-size:1.1rem;color:var(--mark);font-weight:700}}
+.tag{{display:inline-block;background:var(--tag);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:8px 6px 0 0;font-size:.8rem;color:var(--text)}}
+.btn{{display:block;text-align:center;padding:13px 18px;border-radius:11px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:1rem}}
+.btn:hover{{background:var(--over)}}
 h2{{margin:22px 0 8px;font-size:1rem}}
 .note{{font-size:.82rem;margin:12px 0 0}}
-.warn{{color:#e3b341}}
+.warn{{color:var(--warn)}}
 </style></head><body><div class="card">
 <div class="brand"><img src="/youtube/icono-192.png?v=2" alt=""><h1>{esc(says["title"])}</h1></div>
 <p>{esc(says["how"])}</p>

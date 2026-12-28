@@ -1,7 +1,7 @@
 /* Ajustes especificos de la app nativa de Android */
 .pill-btn {
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
   font-family: inherit;
 }
 
@@ -9,30 +9,30 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--sunken);
+  border: 1px solid var(--border);
 }
 
 .login-prompt-box {
   margin-top: 12px;
   padding: 12px;
   border-radius: 10px;
-  background: rgba(229, 72, 77, 0.12);
-  border: 1px solid rgba(229, 72, 77, 0.35);
+  background: rgba(var(--accent-rgb), 0.12);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .wait-box {
-  background: rgba(210, 153, 34, 0.12);
-  border-color: rgba(210, 153, 34, 0.4);
+  background: rgba(var(--amber-rgb), 0.14);
+  border-color: rgba(var(--amber-rgb), 0.4);
 }
 
 .update-banner {
   margin: 0 0 12px;
-  background: rgba(88, 166, 255, 0.12);
-  border-color: rgba(88, 166, 255, 0.35);
+  background: rgba(var(--blue-rgb), 0.14);
+  border-color: rgba(var(--blue-rgb), 0.35);
 }
 
 #settingsUpdate {
@@ -41,7 +41,6 @@
 
 .login-prompt-box p {
   margin: 0;
-  color: #f3f6fc;
 }
 
 .yt-player-wrap {
@@ -103,4 +102,10 @@
 .modal .toggle-inline {
   white-space: normal;
   align-items: flex-start;
+}
+
+/* En un celular angosto, el estado de la PC va corto: así el nombre de la app entra en un renglón */
+@media (max-width: 480px) {
+  .topbar .pill-btn { font-size: 0; }
+  .topbar .pill-btn::before { content: attr(data-short); font-size: 0.76rem; }
 }

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0f17">
+  <meta name="theme-color" content="#262624">
+  <script src="tema.js"></script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Zimu Stream</title>
   <link rel="stylesheet" href="styles.css">
@@ -16,17 +17,15 @@
         <img class="brand-mark" src="icono-192.png" alt="">
         <span class="brand-text">
           <strong>Zimu Stream</strong>
-          <small id="brandTagline">中文 · Pinyin · Español</small>
+          <small id="brandTagline">Aprendé chino mirando videos</small>
         </span>
       </button>
 
       <div class="topbar-actions">
         <button type="button" class="pill pill-muted pill-btn" id="statusPillBtn">...</button>
-        <div class="segmented lang-switch" id="uiLangSwitch" role="group" aria-label="Language">
-          <button type="button" class="seg-btn active" data-ui-lang="es">ES</button>
-          <button type="button" class="seg-btn" data-ui-lang="en">EN</button>
-        </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="openSettingsBtn" data-i18n-title="settingsTitle" aria-label="Cuenta y sincronización">⚙️</button>
+        <button type="button" class="btn btn-ghost btn-sm lang-btn" data-lang-btn data-i18n-title="langTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z"/></svg><span data-lang-now>ES</span></button>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" data-theme-btn data-i18n-title="themeTitle"><svg class="ico ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="ico ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" id="openSettingsBtn" data-i18n-title="settingsTitle" aria-label="Cuenta y sincronización">⚙️</button>
       </div>
     </div>
   </header>
@@ -46,7 +45,7 @@
       <div class="hero-card">
         <div class="hero-head">
           <h1 data-i18n="heroTitle">¿Qué querés mirar?</h1>
-          <p class="muted" data-i18n="heroDesc">Buscalo o pegá su link, y miralo con subtítulos.</p>
+          <p class="muted" data-i18n="heroDesc">Buscalo o pegá su link, y miralo con subtítulos en chino, pinyin y español.</p>
         </div>
 
         <form id="addForm" class="add-form">
@@ -200,10 +199,7 @@
             <div class="sub-stage-top">
               <span class="muted tiny" id="cueCounter">...</span>
               <div class="row-gap">
-                <div class="segmented sub-lang-switch" id="subLangSwitch" role="group" aria-label="Translation language">
-                  <button type="button" class="seg-btn active" data-sub-lang="es">ES</button>
-                  <button type="button" class="seg-btn" data-sub-lang="en">EN</button>
-                </div>
+                <button type="button" class="btn btn-subtle btn-xs" id="subLangBtn"></button>
                 <button type="button" class="btn-link tiny solo-chino" id="inspectCurrentBtn" data-i18n="inspectWords">🔍 Ver palabras</button>
               </div>
             </div>

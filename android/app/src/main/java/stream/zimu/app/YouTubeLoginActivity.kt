@@ -35,7 +35,7 @@ class YouTubeLoginActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#0B0F17"))
+            setBackgroundColor(Color.parseColor("#262624"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -49,7 +49,7 @@ class YouTubeLoginActivity : AppCompatActivity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.parseColor("#131A27"))
+            setBackgroundColor(Color.parseColor("#30302E"))
             setPadding(padH, padV, padH, padV)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -60,7 +60,7 @@ class YouTubeLoginActivity : AppCompatActivity() {
         val closeBtn = Button(this).apply {
             text = "← Volver"
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#474642"))
             textSize = 13f
             setOnClickListener {
                 CookieManager.getInstance().flush()
@@ -71,7 +71,7 @@ class YouTubeLoginActivity : AppCompatActivity() {
 
         statusLabel = TextView(this).apply {
             text = "Iniciá sesión en YouTube"
-            setTextColor(Color.parseColor("#E5EEFC"))
+            setTextColor(Color.parseColor("#F5F3EC"))
             textSize = 14f
             setPadding((10 * dp).toInt(), 0, (10 * dp).toInt(), 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -80,7 +80,7 @@ class YouTubeLoginActivity : AppCompatActivity() {
         doneBtn = Button(this).apply {
             text = "Listo"
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#E5484D"))
+            setBackgroundColor(Color.parseColor("#C44E3C"))
             textSize = 13f
             setOnClickListener {
                 CookieManager.getInstance().flush()
@@ -126,9 +126,9 @@ class YouTubeLoginActivity : AppCompatActivity() {
                 cm.flush()
                 if (isLoggedIn()) {
                     statusLabel.text = "✓ Sesión activa en YouTube"
-                    statusLabel.setTextColor(Color.parseColor("#7CE07C"))
+                    statusLabel.setTextColor(Color.parseColor("#A3C98C"))
                     doneBtn.text = "✓ Continuar"
-                    doneBtn.setBackgroundColor(Color.parseColor("#2E9E44"))
+                    doneBtn.setBackgroundColor(Color.parseColor("#55804A"))
                     if (url != null && (url.contains("youtube.com") && !url.contains("accounts.google"))) {
                         setResult(Activity.RESULT_OK)
                         finish()

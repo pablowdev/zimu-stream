@@ -71,6 +71,19 @@ class MainActivity : AppCompatActivity() {
         bridge.sendEvent("yt_login_result", JSONObject().put("logged_in", loggedIn))
     }
 
+    /** Las barras del celular y el fondo, con los colores elegidos en la pantalla (assets/tema.js). */
+    fun paint() {
+        val tema = Tema(this)
+        window.statusBarColor = tema.background
+        window.navigationBarColor = tema.background
+        rootFrame.setBackgroundColor(tema.background)
+        webView.setBackgroundColor(tema.background)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            isAppearanceLightStatusBars = tema.light
+            isAppearanceLightNavigationBars = tema.light
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,11 +93,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        window.statusBarColor = Color.parseColor("#0B0F17")
-        window.navigationBarColor = Color.parseColor("#0B0F17")
-
         rootFrame = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0F17"))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -118,13 +127,13 @@ class MainActivity : AppCompatActivity() {
         ytExtractor = YouTubeExtractor(rootFrame)
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B0F17"))
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
         rootFrame.addView(webView)
+        paint()
 
         val settings = webView.settings
         settings.javaScriptEnabled = true

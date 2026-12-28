@@ -50,15 +50,18 @@ COOKIE_LABELS = [
     "Ninguna (por defecto)",
 ]
 
-BG = "#0b0f17"
-CARD = "#121824"
-CARD_2 = "#182132"
-BORDER = "#243045"
-TEXT = "#f3f6fc"
-MUTED = "#93a1b8"
-ACCENT = "#e5484d"
-ACCENT_HOVER = "#f0555a"
-BLUE = "#58a6ff"
+BG = "#262624"
+CARD = "#30302e"
+CARD_2 = "#3a3a37"
+CARD_3 = "#474642"
+FIELD = "#1f1e1d"
+BORDER = "#454440"
+TEXT = "#f5f3ec"
+MUTED = "#b8b4a8"
+ACCENT = "#c44e3c"
+ACCENT_HOVER = "#cb5644"
+LINK = "#f09a83"
+APP_COLORS = {"oscuro": (BG, MUTED), "claro": ("#f0eee6", "#635f55")}  # lo que rodea a la pagina: el fondo y las letras (web/tema.js)
 
 TRYCF_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com", re.I)
 TUNNEL_CONTROL_RE = re.compile(r"metrics server on (127\.0\.0\.1:\d+)", re.I)
@@ -201,16 +204,25 @@ def enable_dpi() -> None:
             pass
 
 
-def enable_dark_titlebar(win: tk.Tk | tk.Toplevel) -> None:
+def color_titlebar(win: tk.Tk | tk.Toplevel, color: str, dark: bool) -> None:
+    """La barra de arriba, del color de la app. En Windows 10 solo se puede elegir entre oscura y clara."""
     try:
         win.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
-        val = ctypes.c_int(1)
-        dwm = ctypes.windll.dwmapi.DwmSetWindowAttribute
-        if dwm(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val)) != 0:
-            dwm(hwnd, 19, ctypes.byref(val), ctypes.sizeof(val))
+
+        def put(attribute: int, value: int) -> bool:
+            val = ctypes.c_int(value)
+            return ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(val), ctypes.sizeof(val)) == 0
+
+        put(20, dark) or put(19, dark)
+        red, green, blue = rgb(color)
+        put(35, red | green << 8 | blue << 16)
     except Exception:
         pass
+
+
+def rgb(color: str) -> tuple[int, int, int]:
+    return tuple(bytes.fromhex(color[1:]))
 
 
 def logo_image(master: tk.Misc, side: int) -> tk.PhotoImage:
@@ -413,7 +425,7 @@ def draw_qr_on_canvas(canvas: tk.Canvas, url: str, pad: int = 12, side: int = 0)
         for c, dark in enumerate(row):
             if dark:
                 x0 = ox + c * cell
-                canvas.create_rectangle(x0, y0, x0 + cell, y0 + cell, fill="#0b0f17", outline="")
+                canvas.create_rectangle(x0, y0, x0 + cell, y0 + cell, fill=FIELD, outline="")
 
 
 def qr_rows(url: str) -> list[str] | None:
@@ -442,7 +454,6 @@ class ZimuPanel:
     ) -> None:
         self.root = root
         self.root.title("Zimu Stream")
-        self.root.configure(bg=BG)
         apply_window_icon(self.root)
 
         try:
@@ -466,6 +477,7 @@ class ZimuPanel:
         self.web_works = visor.runtime_dll() is not None
 
         conf = read_config()
+        self.theme: str = "claro" if conf.get("tema") == "claro" else "oscuro"
         self.app_version: str = actualizador.installed_version(HERE)
         self.update_work: Path = DATOS / "actualizacion"
         self.update_version: str | None = None  # bajada, comprobada y lista para instalar
@@ -493,7 +505,7 @@ class ZimuPanel:
         if not self.web_works:
             self._build_plain_page()
         self._fit_window()
-        enable_dark_titlebar(self.root)
+        self._paint_app()
 
         icon_file = self._find_icon_path()
         self.tray = tray_helper.WindowsTrayIcon(
@@ -598,17 +610,37 @@ class ZimuPanel:
 
     def _build_app_page(self) -> None:
         """La interfaz de Zimu Stream, que ocupa toda la ventana. Hasta que carga, la tapa un cartel."""
-        self.app_page = tk.Frame(self.root, bg=BG)
-        self.web_area = tk.Frame(self.app_page, bg=BG)
+        self.app_page = tk.Frame(self.root)
+        self.web_area = tk.Frame(self.app_page)
         self.web_area.place(relwidth=1, relheight=1)
         self.web_area.bind("<Configure>", lambda e: self.web and self.web.resize(e.width, e.height))
-        self.splash = tk.Frame(self.app_page, bg=BG)
+        self.splash = tk.Frame(self.app_page)
         self.splash.place(relwidth=1, relheight=1)
-        middle = tk.Frame(self.splash, bg=BG)
+        middle = tk.Frame(self.splash)
         middle.place(relx=0.5, rely=0.46, anchor="center")
         self.logos = [logo_image(self.root, self._s(n)) for n in (64, 32)]  # tk no los guarda: sin esto desaparecen
-        tk.Label(middle, image=self.logos[0], bg=BG).pack()
-        tk.Label(middle, textvariable=self.splash_var, bg=BG, fg=MUTED, font=("Segoe UI", 11), wraplength=self._s(400)).pack(pady=(self._s(16), 0))
+        logo = tk.Label(middle, image=self.logos[0])
+        logo.pack()
+        self.splash_text = tk.Label(middle, textvariable=self.splash_var, font=("Segoe UI", 11), wraplength=self._s(400))
+        self.splash_text.pack(pady=(self._s(16), 0))
+        self.app_parts = (self.root, self.app_page, self.web_area, self.splash, middle, logo, self.splash_text)
+
+    def _paint_app(self) -> None:
+        """Lo que rodea a la pagina, con los colores que se eligieron ahi. La ventana simple es siempre oscura."""
+        theme = "oscuro" if self.plain else self.theme
+        back, letters = APP_COLORS[theme]
+        for part in self.app_parts:
+            part.configure(bg=back)
+        self.splash_text.configure(fg=letters)
+        color_titlebar(self.root, back, theme == "oscuro")
+        if self.web:
+            self.web.paint(rgb(back))
+
+    def _set_theme(self, theme: str) -> None:
+        if theme in APP_COLORS and theme != self.theme:
+            self.theme = theme
+            write_config({**read_config(), "tema": theme})
+            self._paint_app()
 
     def _build_plain_page(self) -> None:
         """Lo de esta PC, donde la pagina se abre en el navegador. Lo que cambia de tamaño con la ventana es el QR."""
@@ -617,11 +649,11 @@ class ZimuPanel:
         with contextlib.suppress(tk.TclError):
             style.theme_use("clam")
         style.configure(
-            "Dark.TCombobox", fieldbackground="#0d131f", background=CARD_2, foreground=TEXT, arrowcolor=TEXT, bordercolor=BORDER,
+            "Dark.TCombobox", fieldbackground=FIELD, background=CARD_2, foreground=TEXT, arrowcolor=TEXT, bordercolor=BORDER,
             lightcolor=BORDER, darkcolor=BORDER, padding=4,
         )
-        style.map("Dark.TCombobox", fieldbackground=[("readonly", "#0d131f")], foreground=[("readonly", TEXT)],
-                  selectbackground=[("readonly", "#0d131f")], selectforeground=[("readonly", TEXT)], background=[("active", "#28354e")])
+        style.map("Dark.TCombobox", fieldbackground=[("readonly", FIELD)], foreground=[("readonly", TEXT)],
+                  selectbackground=[("readonly", FIELD)], selectforeground=[("readonly", TEXT)], background=[("active", CARD_3)])
         self.cookie_var = tk.StringVar(value=self.cookie_mode)
         self.folder_var = tk.StringVar()
         self.awake_var, self.start_var, self.dl_var = (tk.BooleanVar() for _ in range(3))
@@ -722,7 +754,7 @@ class ZimuPanel:
 
     def _link(self, parent: tk.Widget, text: str, cmd) -> tk.Button:
         return tk.Button(
-            parent, text=text, command=cmd, bg=BG, fg=BLUE, activebackground=BG, activeforeground=TEXT, disabledforeground=MUTED,
+            parent, text=text, command=cmd, bg=BG, fg=LINK, activebackground=BG, activeforeground=TEXT, disabledforeground=MUTED,
             relief=tk.FLAT, bd=0, highlightthickness=0, cursor="hand2", font=("Segoe UI", 9, "underline"), padx=0, pady=0,
         )
 
@@ -739,9 +771,9 @@ class ZimuPanel:
             command=cmd,
             bg=bg,
             fg=fg,
-            activebackground=ACCENT_HOVER if bg == ACCENT else "#28354e",
+            activebackground=ACCENT_HOVER if bg == ACCENT else CARD_3,
             activeforeground="#ffffff",
-            disabledforeground="#8fa0ba",
+            disabledforeground=MUTED,
             relief=tk.FLAT,
             bd=0,
             cursor="hand2",
@@ -836,6 +868,7 @@ class ZimuPanel:
             on_message=self._web_message,
             on_link=webbrowser.open,
             on_fullscreen=self._web_fullscreen,
+            background=rgb(APP_COLORS[self.theme][0]),
         )
         self.web.resize(self.web_area.winfo_width(), self.web_area.winfo_height())
         self.web.navigate(self._web_url())
@@ -886,6 +919,7 @@ class ZimuPanel:
         self.web_works = False
         self._build_plain_page()
         self._fit_window()
+        self._paint_app()
         self._show_page(self.plain)
         self._refresh()
         if visible:
@@ -905,6 +939,7 @@ class ZimuPanel:
     def _actions(self, value) -> dict:
         return {
             "lista": lambda: (setattr(self, "_told", ""), self._web_shown()),
+            "tema": lambda: self._set_theme(value),
             "estado": lambda: setattr(self, "_told", ""),
             "celular": self._toggle_tunnel,
             "copiar_enlace": self._copy_url,

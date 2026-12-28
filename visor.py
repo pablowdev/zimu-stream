@@ -122,7 +122,7 @@ class WebPane:
         on_message: Callable[[str], None] = lambda _text: None,
         on_link: Callable[[str], None] = lambda _url: None,
         on_fullscreen: Callable[[bool], None] = lambda _on: None,
-        background: tuple[int, int, int] = (11, 15, 23),
+        background: tuple[int, int, int] = (38, 38, 36),
     ) -> None:
         self.hwnd, self.background = hwnd, background
         self.notices: collections.deque = collections.deque()
@@ -198,7 +198,7 @@ class WebPane:
             self._fail(str(exc))
 
     def _set_background(self) -> None:
-        """Fondo oscuro desde el primer momento, para que no aparezca en blanco mientras carga."""
+        """El color de la app desde el primer momento, para que no aparezca en blanco mientras carga."""
         out = ctypes.c_void_p()
         iid = (ctypes.c_ubyte * 16)(*IID_CONTROLLER_2.bytes_le)
         try:
@@ -208,6 +208,11 @@ class WebPane:
             _reference(out.value, add=False)
         except OSError:
             pass  # un visor viejo: se ve blanco un instante
+
+    def paint(self, background: tuple[int, int, int]) -> None:
+        self.background = background
+        if self.controller:
+            self._set_background()
 
     def _listen(self, index: int, call: Callable) -> None:
         token = ctypes.c_int64()

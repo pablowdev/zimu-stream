@@ -9,6 +9,6 @@
         <item name="colorAccent">@color/accent_red</item>
     </style>
 
-    <color name="bg_dark">#0B0F17</color>
-    <color name="accent_red">#E5484D</color>
+    <color name="bg_dark">#262624</color>
+    <color name="accent_red">#C44E3C</color>
 </resources>

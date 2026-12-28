@@ -91,6 +91,13 @@ class ZimuBridge(
     @JavascriptInterface
     fun removeOldApp() = activity.runOnUiThread { Mudanza.removeOld(activity) }
 
+    /** Los colores elegidos en la pantalla. */
+    @JavascriptInterface
+    fun tema(name: String) {
+        Tema(activity).keep(name)
+        activity.runOnUiThread { activity.paint() }
+    }
+
     @JavascriptInterface
     fun pageSettings(): String = store.pageSettings
 

@@ -11,7 +11,7 @@
 
   const TEXTOS = {
     es: {
-      buscar: "Buscar un video", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
+      buscar: "Buscar un video", claros: "Colores claros", oscuros: "Colores oscuros", actualizar: "Actualizar la app", bajando: "Actualizando {x} %", seguir: "Seguir viendo", todos: "Tus videos",
       vacioTitulo: "Todavía no tenés videos", vacioTexto: "Buscá uno acá, en la PC o desde el celular: en YouTube, Bilibili y más sitios.",
       bajaAhora: "Bajando en tu PC", preparando: "Preparando", error: "No se pudo", noEsta: "Este video todavía se está preparando en tu PC.",
       sinSubs: "Los subtítulos se están preparando. Aparecen solos.", cargando: "Cargando…", esperando: "Esperando a tu PC…",
@@ -34,7 +34,7 @@
       ayudaPausaOtro: "<b>←</b><b>→</b>frase por frase<b>OK</b>seguir<b>↓</b>opciones",
     },
     en: {
-      buscar: "Search for a video", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
+      buscar: "Search for a video", claros: "Light colors", oscuros: "Dark colors", actualizar: "Update the app", bajando: "Updating {x}%", seguir: "Continue watching", todos: "Your videos",
       vacioTitulo: "You don't have any videos yet", vacioTexto: "Search for one here, on your PC or from your phone: YouTube, Bilibili and more sites.",
       bajaAhora: "Downloading on your PC", preparando: "Getting ready", error: "It didn't work", noEsta: "Your PC is still getting this video ready.",
       sinSubs: "Subtitles are being prepared. They will show up on their own.", cargando: "Loading…", esperando: "Waiting for your PC…",
@@ -127,7 +127,9 @@
     const arriba = [];
     if (act.latest && (act.stage === "downloading" || act.stage === "installing") && act.asked) arriba.push(boton(T.bajando.replace("{x}", act.pct || 0), "actualizar", () => {}));
     else if (act.latest && ["available", "downloading", "ready", "failed", "cut"].indexOf(act.stage) >= 0) arriba.push(boton(T.actualizar, "actualizar", () => (act.allowed ? app.actualizar() : cuadroPermiso())));
-    arriba.push(boton(T.buscar, "buscar", cuadroBuscar));
+    const colores = () => T[window.ZimuTema.actual() === "claro" ? "oscuros" : "claros"];
+    const tema = boton(colores(), "tema", () => { window.ZimuTema.cambiar(); tema.el.textContent = colores(); });
+    arriba.push(tema, boton(T.buscar, "buscar", cuadroBuscar)); // buscar va al final: es donde cae el control al subir
     llenar($("botones"), ...arriba.map((b) => b.el));
 
     const lugar = $("filas");

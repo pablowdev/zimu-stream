@@ -69,7 +69,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 
@@ -2943,11 +2943,11 @@ def yt_page(base, msg=""):
     note = f'<p class="ok">{html.escape(msg)}</p>' if msg else ""
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Chino en la tele · YouTube</title>
-<link rel="manifest" href="/youtube/app.webmanifest"><meta name="theme-color" content="#7b5bf5">
+<link rel="manifest" href="/youtube/app.webmanifest"><meta name="theme-color" content="#b8442f">
 {'<meta http-equiv="refresh" content="20">' if busy else ''}
 <style>body{{font-family:system-ui,sans-serif;max-width:680px;margin:20px auto;padding:0 14px;color:#1a1a1a;line-height:1.4}}
 textarea,input[type=text]{{width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:8px}}
-button,.btn{{display:inline-block;margin-top:6px;padding:8px 14px;border:0;border-radius:8px;background:#7b5bf5;color:#fff;font-size:15px;text-decoration:none}}
+button,.btn{{display:inline-block;margin-top:6px;padding:8px 14px;border:0;border-radius:8px;background:#b8442f;color:#fff;font-size:15px;text-decoration:none}}
 ul{{list-style:none;padding:0}}li{{display:flex;gap:10px;margin:0 0 14px}}li img{{width:150px;height:84px;object-fit:cover;border-radius:6px}}
 li button{{background:#999;padding:4px 10px;font-size:13px}}span{{color:#555}}small{{color:#888}}.ok{{background:#e8f5e9;padding:8px;border-radius:8px}}
 details{{margin:14px 0}}</style></head><body>
@@ -2971,7 +2971,7 @@ subcarpeta) y aparece solo. Si al lado hay subtítulos <b>.zh-Hans.srt</b>, <b>.
 
 YT_WEBMANIFEST = {
     "name": "Zimu Stream", "short_name": "Zimu Stream", "start_url": "/youtube/", "scope": "/youtube/",
-    "display": "standalone", "background_color": "#0b0f17", "theme_color": "#0b0f17",
+    "display": "standalone", "background_color": "#262624", "theme_color": "#262624",
     "icons": [{"src": "/youtube/icono-192.png?v=2", "sizes": "192x192", "type": "image/png"},
               {"src": "/youtube/icono-512.png?v=2", "sizes": "512x512", "type": "image/png"},
               {"src": "/youtube/icono-512-cuadrado.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
@@ -3005,7 +3005,7 @@ def install_page(base):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Subtítulos para aprender chino</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px;line-height:1.45;color:#1a1a1a}}
 li{{margin:0 0 18px}}span{{color:#555}}code{{display:block;font-size:12px;color:#777;word-break:break-all}}
-.btn{{display:inline-block;margin:6px 0 2px;padding:8px 14px;border-radius:8px;background:#7b5bf5;color:#fff;text-decoration:none}}
+.btn{{display:inline-block;margin:6px 0 2px;padding:8px 14px;border-radius:8px;background:#b8442f;color:#fff;text-decoration:none}}
 .t1{{color:#e53935}}.t2{{color:#2e9e44}}.t3{{color:#1e6fd9}}.t4{{color:#8e44ad}}.t5{{color:#888}}</style></head><body>
 <h1>Subtítulos para aprender chino</h1>
 <p><a class="btn" href="/app/">Abrir Zimu Stream Web (videos, subtítulos triples y tarjetas)</a></p>

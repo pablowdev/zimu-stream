@@ -4,13 +4,16 @@
   const I18N = {
     es: {
       brandTitle: "Volver al inicio",
-      tagline: "Tus videos, con subtítulos",
+      langTitle: "Cambiar a inglés",
+      themeTitle: "Colores claros u oscuros",
+      transBtn: (x) => `Traducción: ${x}`,
+      tagline: "Aprendé chino mirando videos",
       pillPcOnline: "● PC conectada",
       pillPcOffline: "● PC sin conexión",
       pillYtReady: "● YouTube listo",
       pillPhoneOnly: "● Celular",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos.",
+      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos en chino, pinyin y español.",
       urlPlaceholder: "Buscá un video o pegá su link...",
       copiedOne: (s) => `Copiaste un link de ${s}`,
       copiedMany: (n) => `Copiaste ${n} links`,
@@ -185,13 +188,16 @@
     },
     en: {
       brandTitle: "Back to home",
-      tagline: "Your videos, with subtitles",
+      langTitle: "Switch to Spanish",
+      themeTitle: "Light or dark colors",
+      transBtn: (x) => `Translation: ${x}`,
+      tagline: "Learn Chinese by watching videos",
       pillPcOnline: "● PC connected",
       pillPcOffline: "● PC offline",
       pillYtReady: "● YouTube ready",
       pillPhoneOnly: "● Phone",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Search for it or paste its link, and watch it with subtitles.",
+      heroDesc: "Search for it or paste its link, and watch it with Chinese, pinyin and English subtitles.",
       urlPlaceholder: "Search for a video or paste its link...",
       copiedOne: (s) => `You copied a link from ${s}`,
       copiedMany: (n) => `You copied ${n} links`,
@@ -533,12 +539,8 @@
       el.title = t(el.dataset.i18nTitle);
       if (el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.title); // lo que lee en voz alta el teléfono
     });
-    document.querySelectorAll("#uiLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.uiLang === state.uiLang);
-    });
-    document.querySelectorAll("#subLangSwitch .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.subLang === state.subLang);
-    });
+    document.querySelectorAll("[data-lang-now]").forEach((el) => { el.textContent = state.uiLang.toUpperCase(); });
+    $("subLangBtn").textContent = t("transBtn", state.subLang.toUpperCase());
     $("overlayPosBtn").textContent = state.overlayPos === "top" ? t("posTop") : t("posBottom");
     renderStatusPills();
     renderUpdate();
@@ -619,21 +621,16 @@
   function renderStatusPills() {
     refreshEnvSync();
     renderNotes();
-    const pill = $("statusPillBtn");
     const hasPc = linkedPc();
-    if (hasPc && state.pcOnline) {
-      pill.textContent = t("pillPcOnline");
-      pill.className = "pill pill-green pill-btn";
-    } else if (hasPc) {
-      pill.textContent = t("pillPcOffline");
-      pill.className = "pill pill-amber pill-btn";
-    } else if (state.env.yt_logged_in) {
-      pill.textContent = t("pillYtReady");
-      pill.className = "pill pill-green pill-btn";
-    } else {
-      pill.textContent = t("pillPhoneOnly");
-      pill.className = "pill pill-blue pill-btn";
-    }
+    const pill = (text, color, short) => {
+      $("statusPillBtn").textContent = t(text);
+      $("statusPillBtn").className = `pill pill-${color} pill-btn`;
+      $("statusPillBtn").dataset.short = short || t(text);
+    };
+    if (hasPc && state.pcOnline) pill("pillPcOnline", "green", "● PC");
+    else if (hasPc) pill("pillPcOffline", "amber", "○ PC");
+    else if (state.env.yt_logged_in) pill("pillYtReady", "green", "● YouTube");
+    else pill("pillPhoneOnly", "blue");
 
     $("pcFilterChip").style.display = hasPc ? "inline-flex" : "none";
     $("syncNowQuickBtn").style.display = hasPc ? "inline-flex" : "none";
@@ -2242,14 +2239,9 @@
     $("openSettingsBtn").addEventListener("click", openSettingsModal);
     $("statusPillBtn").addEventListener("click", openSettingsModal);
 
-    $("uiLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-ui-lang]");
-      if (btn) setUiLanguage(btn.dataset.uiLang);
-    });
-    $("subLangSwitch").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-sub-lang]");
-      if (btn) setSubLanguage(btn.dataset.subLang);
-    });
+    document.querySelectorAll("[data-lang-btn]").forEach((b) => b.addEventListener("click", () => setUiLanguage(state.uiLang === "en" ? "es" : "en")));
+    document.querySelectorAll("[data-theme-btn]").forEach((b) => b.addEventListener("click", () => window.ZimuTema.cambiar()));
+    $("subLangBtn").addEventListener("click", () => setSubLanguage(state.subLang === "en" ? "es" : "en"));
 
     $("pasteBtn").addEventListener("click", async () => {
       try {

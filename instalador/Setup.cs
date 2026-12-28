@@ -127,8 +127,8 @@ namespace ZimuStreamSetup
 
     internal sealed class DarkButton : Button
     {
-        private Color _disabledBackColor = Color.FromArgb(22, 30, 46);
-        private Color _disabledForeColor = Color.FromArgb(170, 182, 202);
+        private Color _disabledBackColor = Color.FromArgb(48, 48, 46);
+        private Color _disabledForeColor = Color.FromArgb(184, 180, 168);
         private Color _borderColor = Color.Transparent;
 
         public DarkButton()
@@ -219,7 +219,7 @@ namespace ZimuStreamSetup
     internal sealed class DarkProgressBar : Control
     {
         private int _value;
-        private Color _fillColor = Color.FromArgb(229, 72, 77);
+        private Color _fillColor = Color.FromArgb(196, 78, 60);
         private bool _animated;
         private float _shimmerPos;
 
@@ -227,7 +227,7 @@ namespace ZimuStreamSetup
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
             Height = 14;
-            BackColor = Color.FromArgb(24, 33, 50);
+            BackColor = Color.FromArgb(58, 58, 55);
         }
 
         public int Value
@@ -278,8 +278,8 @@ namespace ZimuStreamSetup
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
             int rad = Math.Max(4, Height / 2);
             using (GraphicsPath track = CreateRoundRect(rect, rad))
-            using (SolidBrush bg = new SolidBrush(Color.FromArgb(24, 33, 50)))
-            using (Pen border = new Pen(Color.FromArgb(36, 48, 69), 1f))
+            using (SolidBrush bg = new SolidBrush(Color.FromArgb(58, 58, 55)))
+            using (Pen border = new Pen(Color.FromArgb(87, 85, 79), 1f))
             {
                 e.Graphics.FillPath(bg, track);
                 if (_value > 0)
@@ -431,16 +431,17 @@ namespace ZimuStreamSetup
 
     internal sealed class InstallerForm : Form
     {
-        private static readonly Color BgColor = Color.FromArgb(11, 15, 23);
-        private static readonly Color CardColor = Color.FromArgb(18, 24, 36);
-        private static readonly Color Card2Color = Color.FromArgb(24, 33, 50);
-        private static readonly Color BorderColor = Color.FromArgb(36, 48, 69);
-        private static readonly Color TextColor = Color.FromArgb(243, 246, 252);
-        private static readonly Color MutedColor = Color.FromArgb(147, 161, 184);
-        private static readonly Color AccentColor = Color.FromArgb(229, 72, 77);
-        private static readonly Color AccentHoverColor = Color.FromArgb(240, 85, 90);
-        private static readonly Color GreenColor = Color.FromArgb(63, 185, 80);
-        private static readonly Color AmberColor = Color.FromArgb(227, 179, 65);
+        private static readonly Color BgColor = Color.FromArgb(38, 38, 36);
+        private static readonly Color CardColor = Color.FromArgb(48, 48, 46);
+        private static readonly Color Card2Color = Color.FromArgb(58, 58, 55);
+        private static readonly Color BorderColor = Color.FromArgb(87, 85, 79);
+        private static readonly Color TextColor = Color.FromArgb(245, 243, 236);
+        private static readonly Color MutedColor = Color.FromArgb(184, 180, 168);
+        private static readonly Color AccentColor = Color.FromArgb(196, 78, 60);
+        private static readonly Color AccentHoverColor = Color.FromArgb(203, 86, 68);
+        private static readonly Color GreenColor = Color.FromArgb(163, 201, 140);
+        private static readonly Color OkColor = Color.FromArgb(85, 128, 74);
+        private static readonly Color AmberColor = Color.FromArgb(227, 187, 107);
 
         private static readonly Regex StepRegex = new Regex(@"^\[ZIMU_STEP:(\d+)\]\s*(.+)$", RegexOptions.Compiled);
 
@@ -606,7 +607,7 @@ namespace ZimuStreamSetup
             _btnLang.BackColor = CardColor;
             _btnLang.ForeColor = MutedColor;
             _btnLang.DisabledBackColor = CardColor;
-            _btnLang.DisabledForeColor = Color.FromArgb(90, 102, 122);
+            _btnLang.DisabledForeColor = Color.FromArgb(125, 122, 112);
             _btnLang.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
             _btnLang.Cursor = Cursors.Hand;
             _btnLang.Click += delegate
@@ -678,8 +679,8 @@ namespace ZimuStreamSetup
             _btnSecondary.FlatAppearance.MouseOverBackColor = Card2Color;
             _btnSecondary.BackColor = CardColor;
             _btnSecondary.ForeColor = TextColor;
-            _btnSecondary.DisabledBackColor = Color.FromArgb(16, 22, 34);
-            _btnSecondary.DisabledForeColor = Color.FromArgb(115, 128, 150);
+            _btnSecondary.DisabledBackColor = Color.FromArgb(44, 44, 42);
+            _btnSecondary.DisabledForeColor = Color.FromArgb(145, 141, 130);
             _btnSecondary.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
             _btnSecondary.Cursor = Cursors.Hand;
             _btnSecondary.Click += delegate
@@ -693,8 +694,8 @@ namespace ZimuStreamSetup
             _btnPrimary.FlatAppearance.MouseOverBackColor = AccentHoverColor;
             _btnPrimary.BackColor = AccentColor;
             _btnPrimary.ForeColor = Color.White;
-            _btnPrimary.DisabledBackColor = Color.FromArgb(128, 46, 52);
-            _btnPrimary.DisabledForeColor = Color.FromArgb(245, 225, 226);
+            _btnPrimary.DisabledBackColor = Color.FromArgb(118, 62, 52);
+            _btnPrimary.DisabledForeColor = Color.FromArgb(245, 232, 226);
             _btnPrimary.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
             _btnPrimary.Cursor = Cursors.Hand;
             _btnPrimary.Click += OnPrimaryClick;
@@ -705,8 +706,8 @@ namespace ZimuStreamSetup
             _txtLog.Multiline = true;
             _txtLog.ReadOnly = true;
             _txtLog.ScrollBars = ScrollBars.Vertical;
-            _txtLog.BackColor = Color.FromArgb(8, 11, 18);
-            _txtLog.ForeColor = Color.FromArgb(182, 198, 224);
+            _txtLog.BackColor = Color.FromArgb(31, 30, 29);
+            _txtLog.ForeColor = Color.FromArgb(222, 218, 207);
             _txtLog.BorderStyle = BorderStyle.FixedSingle;
             _txtLog.Font = new Font("Consolas", 8.5f, FontStyle.Regular);
             _txtLog.Visible = false;
@@ -756,7 +757,7 @@ namespace ZimuStreamSetup
             if (_isSpanish)
             {
                 Text = "Instalador de Zimu Stream";
-                _lblSubtitle.Text = "Tus videos, siempre con subtítulos   ·   v" + PayloadExtractor.AppVersion;
+                _lblSubtitle.Text = "Aprendé chino mirando videos   ·   v" + PayloadExtractor.AppVersion;
                 _lblBullet1.Text = "✓  Se instala sola, con un clic.";
                 _lblBullet2.Text = "✓  Prepara el reproductor, los subtítulos y la conexión con el celular y la tele.";
                 _lblBullet3.Text = "✓  Crea el ícono «Zimu Stream» en tu Escritorio y en el Menú Inicio.";
@@ -780,7 +781,7 @@ namespace ZimuStreamSetup
             else
             {
                 Text = "Zimu Stream Installer";
-                _lblSubtitle.Text = "Your videos, always with subtitles   ·   v" + PayloadExtractor.AppVersion;
+                _lblSubtitle.Text = "Learn Chinese by watching videos   ·   v" + PayloadExtractor.AppVersion;
                 _lblBullet1.Text = "✓  Installs itself, with one click.";
                 _lblBullet2.Text = "✓  Sets up the player, the subtitles, and the connection to your phone and TV.";
                 _lblBullet3.Text = "✓  Adds the «Zimu Stream» icon to your Desktop and Start Menu.";
@@ -1009,8 +1010,8 @@ namespace ZimuStreamSetup
             _lblStatus.ForeColor = GreenColor;
 
             _btnPrimary.Enabled = true;
-            _btnPrimary.BackColor = GreenColor;
-            _btnPrimary.FlatAppearance.MouseOverBackColor = Color.FromArgb(74, 204, 92);
+            _btnPrimary.BackColor = OkColor;
+            _btnPrimary.FlatAppearance.MouseOverBackColor = Color.FromArgb(95, 141, 83);
             _btnSecondary.Enabled = true;
             _btnLang.Enabled = true;
 

@@ -51,8 +51,8 @@
       teleOff: "Apagada, o con Zimu Stream cerrado",
       teleSearching: "Buscando… Si la tele muestra una dirección, fijate que sea la misma.",
 
-      stremioTitle: "En Stremio, elegí Zimu Stream y olvidate de buscar subtítulos",
-      stremioHow: "En cualquier película o serie vas a tener uno en tu idioma y a tiempo con el video. Abrí Stremio con tu cuenta (la misma de tu tele) y tocá el botón. Es un solo addon y se instala una sola vez.",
+      stremioTitle: "Zimu Stream también en Stremio",
+      stremioHow: "Tus películas y series chinas, con chino, pinyin y español a la vez. Y las demás, con un subtítulo en tu idioma a tiempo con el video. Abrí Stremio con tu cuenta (la misma de tu tele) y tocá el botón. Es un solo addon y se instala una sola vez.",
       stremioQrNote: "O escaneá el código con el celular donde tenés Stremio abierto.",
       tvPillTime: "⏱️ A tiempo con el video",
       tvPillLangs: "🌍 42 idiomas",
@@ -156,8 +156,8 @@
       teleOff: "Off, or Zimu Stream is closed on it",
       teleSearching: "Searching… If the TV shows an address, check that it is the same one.",
 
-      stremioTitle: "In Stremio, pick Zimu Stream and stop hunting for subtitles",
-      stremioHow: "Any movie or show will have one in your language and in sync with the video. Open Stremio with your account (the same one as your TV) and click the button. It's a single addon and you install it just once.",
+      stremioTitle: "Zimu Stream in Stremio too",
+      stremioHow: "Your Chinese movies and shows, with Chinese, pinyin and English at once. And all the others, with a subtitle in your language, in sync with the video. Open Stremio with your account (the same one as your TV) and click the button. It's a single addon and you install it just once.",
       stremioQrNote: "Or scan the code with the phone where Stremio is open.",
       tvPillTime: "⏱️ In sync with the video",
       tvPillLangs: "🌍 42 languages",
@@ -347,7 +347,7 @@
     // ---------------------------------------------------------------- la traducción: vale para todos los dispositivos
     function mostrarTraduccion(data) {
       const en = data.idioma_traduccion === "en";
-      document.querySelectorAll("#tvLangSwitch .seg-btn").forEach((b) => b.classList.toggle("active", (b.dataset.tvLang === "en") === en));
+      $("tvLangSelect").value = en ? "en" : "es";
       $("tvOrderNote").textContent = t("tvOrderNote").replace("{x}", t(en ? "tvOrderEn" : "tvOrderEs"));
       if (data.ia) {
         $("iaToggle").checked = data.ia.activa;
@@ -448,10 +448,7 @@
           showToast(err.message);
         }
       });
-      $("tvLangSwitch").addEventListener("click", (e) => {
-        const btn = e.target.closest(".seg-btn");
-        if (btn) guardarTraduccion({ idioma_traduccion: btn.dataset.tvLang });
-      });
+      $("tvLangSelect").addEventListener("change", (e) => guardarTraduccion({ idioma_traduccion: e.target.value }));
       $("iaToggle").addEventListener("change", (e) => guardarTraduccion({ traductor_ia: e.target.checked }));
       $("rdBtn").addEventListener("click", conectarRealDebrid);
       $("playlistForm").addEventListener("submit", async (e) => {

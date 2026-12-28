@@ -2,38 +2,47 @@
    navegadores de 2019. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: transparent; color: #f3f6fc; font: 1.7vw/1.35 Roboto, "Segoe UI", system-ui, sans-serif; cursor: none; }
+/* Oscuros, o claros si se eligieron así (../app/tema.js). El video y lo que va encima son siempre oscuros. */
+:root {
+  --bg: #262624; --card: #3a3a37; --box: #30302e; --veil: rgba(31, 30, 29, .97); --text: #f5f3ec; --soft: #dedacf; --muted: #b8b4a8;
+  --accent: #c44e3c; --accent-text: #f09a83; --ring: #f5f3ec; --shadow: rgba(0, 0, 0, .55);
+}
+:root[data-tema="claro"] {
+  --bg: #f0eee6; --card: #dedaca; --box: #faf9f5; --veil: rgba(240, 238, 230, .97); --text: #2b2a26; --soft: #4a4841; --muted: #635f55;
+  --accent: #b8442f; --accent-text: #a83c28; --ring: #b8442f; --shadow: rgba(61, 56, 44, .3);
+}
+html, body { height: 100%; overflow: hidden; background: transparent; color: var(--text); font: 1.7vw/1.35 Roboto, "Segoe UI", system-ui, sans-serif; cursor: none; }
 
 /* ---- La biblioteca */
-#biblioteca { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.6vw 4vw 0; background: #0b0f17; }
+#biblioteca { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 2.6vw 4vw 0; background: var(--bg); }
 header { display: flex; align-items: center; justify-content: space-between; height: 4vw; }
 h1 { display: flex; align-items: center; font-size: 2.3vw; font-weight: 600; letter-spacing: -.01em; }
 h1 img { width: 1.5em; height: 1.5em; margin-right: .4em; }
-h1 b { color: #ff6b70; font-weight: 600; }
+h1 b { color: var(--accent-text); font-weight: 600; }
 .botones { display: flex; }
-.boton { margin-left: 1.2vw; padding: .75vw 1.6vw; border-radius: .9vw; background: #1a2436; color: #d9e2f0; font-size: 1.5vw; white-space: nowrap; }
-.boton.foco { background: #e5484d; color: #fff; }
+.boton { margin-left: 1.2vw; padding: .75vw 1.6vw; border-radius: .9vw; background: var(--card); color: var(--soft); font-size: 1.5vw; white-space: nowrap; }
+.boton.foco { background: var(--accent); color: #fff; }
 .ventana { position: absolute; top: 7.6vw; left: 0; right: 0; bottom: 0; overflow: hidden; }
 #filas { padding: 0 4vw 3vw; transition: transform .22s ease-out; }
-h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; }
+h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: var(--muted); }
 .fila { display: flex; margin: 0 -.9vw 1.1vw; transition: transform .22s ease-out; }
 .video { flex: 0 0 25%; width: 25%; padding: 0 .9vw; }
-.foto { position: relative; height: 0; padding-top: 56.25%; border-radius: .9vw; background: #1a2436 center/cover no-repeat; box-shadow: 0 0 0 0 #fff; transition: transform .16s ease-out; }
+.foto { position: relative; height: 0; padding-top: 56.25%; border-radius: .9vw; background: var(--card) center/cover no-repeat; box-shadow: 0 0 0 0 var(--ring); transition: transform .16s ease-out; }
 .foto img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.foco .foto { transform: scale(1.05); box-shadow: 0 0 0 .32vw #fff, 0 1vw 2.6vw rgba(0, 0, 0, .6); }
-.tiempo, .estado { position: absolute; bottom: .6vw; right: .6vw; padding: .1vw .6vw; border-radius: .45vw; background: rgba(0, 0, 0, .8); font-size: 1.2vw; }
-.estado { left: .6vw; right: auto; background: #e5484d; color: #fff; }
-.estado.ya { background: #2c7a4b; }
-.visto { position: absolute; left: 0; bottom: 0; height: .45vw; border-radius: 0 0 0 .9vw; background: #ff5a5f; }
-.nombre { margin-top: .95vw; height: 3.9vw; overflow: hidden; font-size: 1.45vw; line-height: 1.95vw; color: #c4cfdf; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.foco .nombre { color: #fff; }
-.canal { height: 1.8vw; overflow: hidden; font-size: 1.2vw; line-height: 1.8vw; color: #8b99b0; white-space: nowrap; text-overflow: ellipsis; }
-#filas strong { margin-right: 1.4vw; font-size: 2vw; font-weight: 500; color: #fff; }
-.vacio { max-width: 56vw; margin: 9vw auto 0; text-align: center; font-size: 2vw; color: #b9c4d6; }
-.vacio strong { display: block; margin-bottom: 1vw; font-size: 3vw; color: #fff; }
+.foco .foto { transform: scale(1.05); box-shadow: 0 0 0 .32vw var(--ring), 0 1vw 2.6vw var(--shadow); }
+.tiempo, .estado { position: absolute; bottom: .6vw; right: .6vw; padding: .1vw .6vw; border-radius: .45vw; background: rgba(0, 0, 0, .8); color: #fff; font-size: 1.2vw; }
+.estado { left: .6vw; right: auto; background: #c44e3c; }
+.estado.ya { background: #55804a; }
+.visto { position: absolute; left: 0; bottom: 0; height: .45vw; border-radius: 0 0 0 .9vw; background: #e0604b; }
+.nombre { margin-top: .95vw; height: 3.9vw; overflow: hidden; font-size: 1.45vw; line-height: 1.95vw; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.foco .nombre { color: var(--text); }
+.canal { height: 1.8vw; overflow: hidden; font-size: 1.2vw; line-height: 1.8vw; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
+#filas strong { margin-right: 1.4vw; font-size: 2vw; font-weight: 500; color: var(--text); }
+.vacio { max-width: 56vw; margin: 9vw auto 0; text-align: center; font-size: 2vw; color: var(--muted); }
+.vacio strong { display: block; margin-bottom: 1vw; font-size: 3vw; color: var(--text); }
 
 /* ---- El reproductor */
-#reproductor { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#reproductor { position: absolute; top: 0; left: 0; width: 100%; height: 100%; color: #f5f3ec; }
 #video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
 #arriba { position: absolute; top: 0; left: 0; right: 0; padding: 2.4vw 4vw 5vw; background: linear-gradient(rgba(0, 0, 0, .8), transparent); font-size: 1.9vw; opacity: 0; transition: opacity .2s; }
 #centro { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 1vw 2vw; border-radius: 1vw; background: rgba(0, 0, 0, .75); font-size: 2.2vw; text-align: center; }
@@ -50,21 +59,21 @@ h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; 
 .chico #zh { font-size: 3vw; } .chico #py { font-size: 1.8vw; } .chico #tr { font-size: 1.8vw; }
 .grande #zh { font-size: 4.6vw; } .grande #py { font-size: 2.7vw; } .grande #tr { font-size: 2.6vw; }
 .enorme #zh { font-size: 5.6vw; } .enorme #py { font-size: 3.2vw; } .enorme #tr { font-size: 3.1vw; }
-.t1 { color: #ff6b6b; } .t2 { color: #7ce07c; } .t3 { color: #6cb8ff; } .t4 { color: #d59bff; } .t5 { color: #c9d2df; }
+.t1 { color: #ff8a80; } .t2 { color: #8fd694; } .t3 { color: #86bdf2; } .t4 { color: #d3a6f2; } .t5 { color: #d6d2c6; }
 .sin-colores .t1, .sin-colores .t2, .sin-colores .t3, .sin-colores .t4, .sin-colores .t5 { color: inherit; }
 #zh .p { padding: 0 .12vw; border-radius: .5vw; }
-#zh .p.foco { background: #fff; color: #0b0f17; }
-#palabra { display: flex; align-items: center; justify-content: center; width: 62vw; margin: 0 auto 1.4vw; padding: 1.2vw 2vw; border-radius: 1.2vw; background: rgba(16, 23, 36, .96); text-align: left; }
+#zh .p.foco { background: #fff; color: #262624; }
+#palabra { display: flex; align-items: center; justify-content: center; width: 62vw; margin: 0 auto 1.4vw; padding: 1.2vw 2vw; border-radius: 1.2vw; background: rgba(48, 48, 46, .96); text-align: left; }
 #palabra .hanzi { flex: none; margin-right: 2vw; font-size: 5vw; line-height: 1.2; font-weight: 500; }
 #palabra .datos { min-width: 0; }
 #palabra .py { font-size: 2.2vw; }
-#palabra .py small { margin-left: 1vw; padding: .1vw .7vw; border-radius: .5vw; background: #26334a; color: #b9c4d6; font-size: 1.3vw; }
-#palabra .que { font-size: 1.8vw; color: #dfe6f1; max-height: 5vw; overflow: hidden; }
+#palabra .py small { margin-left: 1vw; padding: .1vw .7vw; border-radius: .5vw; background: #474642; color: #dedacf; font-size: 1.3vw; }
+#palabra .que { font-size: 1.8vw; color: #dedacf; max-height: 5vw; overflow: hidden; }
 #barra { display: flex; align-items: center; margin-top: 1.4vw; font-size: 1.5vw; }
 .riel { flex: 1; height: .5vw; margin: 0 1.2vw; border-radius: .3vw; background: rgba(255, 255, 255, .28); overflow: hidden; }
-#lleno { height: 100%; width: 0; background: #ff5a5f; }
-#teclas { margin-top: 1vw; font-size: 1.45vw; color: #c4cfdf; }
-#teclas b { display: inline-block; min-width: 2.2vw; margin: 0 .5vw 0 1.6vw; padding: 0 .5vw; border-radius: .4vw; background: rgba(255, 255, 255, .92); color: #0b0f17; font-weight: 600; }
+#lleno { height: 100%; width: 0; background: #e0604b; }
+#teclas { margin-top: 1vw; font-size: 1.45vw; color: #dedacf; }
+#teclas b { display: inline-block; min-width: 2.2vw; margin: 0 .5vw 0 1.6vw; padding: 0 .5vw; border-radius: .4vw; background: rgba(255, 255, 255, .92); color: #262624; font-weight: 600; }
 #barra, #teclas { display: none; }
 .con-barra #arriba { opacity: 1; }
 .con-barra #barra { display: flex; }
@@ -72,25 +81,25 @@ h2 { padding: 1.2vw 0 .9vw; font-size: 1.6vw; font-weight: 500; color: #a9b6cb; 
 .con-barra #abajo { padding-top: 7vw; background: linear-gradient(transparent, rgba(0, 0, 0, .82) 45%); }
 
 /* ---- Las opciones y los cuadros */
-#opciones { position: absolute; top: 0; right: 0; bottom: 0; width: 36vw; padding: 5vw 2.4vw; background: rgba(11, 15, 23, .96); }
-#opciones h2 { padding: 0 1.2vw 1.4vw; font-size: 2.2vw; color: #fff; }
+#opciones { position: absolute; top: 0; right: 0; bottom: 0; width: 36vw; padding: 5vw 2.4vw; background: rgba(38, 38, 36, .97); }
+#opciones h2 { padding: 0 1.2vw 1.4vw; font-size: 2.2vw; color: #f5f3ec; }
 .con-opciones #abajo { right: 36vw; } /* al lado, así se ve cómo van quedando los subtítulos */
-.opcion { display: flex; justify-content: space-between; margin-bottom: .5vw; padding: 1.1vw 1.2vw; border-radius: .9vw; font-size: 1.65vw; color: #c4cfdf; }
-.opcion.foco { background: #e5484d; color: #fff; }
+.opcion { display: flex; justify-content: space-between; margin-bottom: .5vw; padding: 1.1vw 1.2vw; border-radius: .9vw; font-size: 1.65vw; color: #dedacf; }
+.opcion.foco { background: #c44e3c; color: #fff; }
 .opcion .valor { color: #fff; font-weight: 500; white-space: nowrap; }
 .opcion.foco .valor::before { content: "‹  "; opacity: .75; }
 .opcion.foco .valor::after { content: "  ›"; opacity: .75; }
-#cuadro { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 8vw; background: rgba(6, 9, 15, .97); text-align: center; }
+#cuadro { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 8vw; background: var(--veil); text-align: center; }
 .dice { max-width: 60vw; }
 .dice h2 { max-height: 9.6vw; overflow: hidden; }
 .dice .foto { width: 34vw; height: 19.1vw; margin: 0 auto 1.6vw; padding: 0; }
-.celular { flex: none; width: 28vw; margin-left: 5vw; padding: 2vw; border-radius: 1.4vw; background: #131c2b; }
+.celular { flex: none; width: 28vw; margin-left: 5vw; padding: 2vw; border-radius: 1.4vw; background: var(--box); }
 .celular img { display: block; width: 21vw; height: 21vw; margin: 0 auto 1.4vw; padding: 1vw; border-radius: 1vw; background: #fff; }
 #cuadro .celular h2 { font-size: 2vw; }
 #cuadro .celular p { margin: 0; font-size: 1.5vw; }
 #cuadro p.chico { margin: 2.4vw 0 0; font-size: 1.5vw; }
-#cuadro h2 { padding: 0 0 1.4vw; font-size: 3vw; color: #fff; }
+#cuadro h2 { padding: 0 0 1.4vw; font-size: 3vw; color: var(--text); }
 #cuadro h2, #cuadro p { text-wrap: balance; }
-#cuadro p { margin-bottom: 1.4vw; font-size: 1.9vw; color: #c4cfdf; }
+#cuadro p { margin-bottom: 1.4vw; font-size: 1.9vw; color: var(--soft); }
 #cuadro .boton { display: inline-block; margin: 1.4vw .7vw 0; font-size: 1.8vw; }
-#aviso { position: absolute; left: 50%; top: 2.4vw; transform: translateX(-50%); max-width: 80vw; padding: 1vw 2vw; border-radius: 1vw; background: #f3f6fc; color: #0b0f17; font-size: 1.7vw; font-weight: 500; text-align: center; box-shadow: 0 1vw 3vw rgba(0, 0, 0, .5); }
+#aviso { position: absolute; left: 50%; top: 2.4vw; transform: translateX(-50%); max-width: 80vw; padding: 1vw 2vw; border-radius: 1vw; background: var(--text); color: var(--bg); font-size: 1.7vw; font-weight: 500; text-align: center; box-shadow: 0 1vw 3vw rgba(0, 0, 0, .5); }
