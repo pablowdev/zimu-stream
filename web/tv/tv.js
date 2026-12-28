@@ -17,10 +17,11 @@
       sinSubs: "Los subtítulos se están preparando. Aparecen solos.", cargando: "Cargando…", esperando: "Esperando a tu PC…",
       noAnda: "La tele no pudo reproducir este video.", nadieHabla: "En este video nadie habla: no lleva subtítulos.",
       copia: "Tu PC lo está adaptando para esta tele: {x} %", sinLugar: "No queda lugar en el disco de tu PC para preparar este video.", traduciendo: "Traduciendo al inglés…", sinRed: "Tu PC no contesta. Fijate que esté prendida.",
-      buscarTexto: "Escribí qué querés mirar y lo busco en YouTube, Bilibili y otros sitios.", escribir: "Escribir", volver: "Volver", queBuscar: "¿Qué querés mirar?",
+      buscarTexto: "Escribí en español qué querés mirar y te traigo videos hablados en chino, de YouTube, Bilibili y otros sitios.", escribir: "Escribir", volver: "Volver", queBuscar: "¿Qué querés mirar?",
       celular: "O desde el celular", conQr: "Apuntale con la cámara. Lo que busques o pegues ahí aparece acá.", sinQr: "También desde el celular: abrí un video, tocá Compartir y elegí Zimu Stream. Aparece acá solo.",
-      resultados: "Resultados de «{x}»", buscandoEn: "Buscando en {x}…", buscado: "buscado como {x}", enChino: "Buscar {x} en todos", otra: "Buscar otra cosa", otraVez: "Probar de nuevo",
-      nada: "No encontré videos con esas palabras. Probá con otras.", fallo: "No pude buscar en {x}.", falloTodo: "No pude buscar. Fijate que tu PC tenga internet.",
+      resultados: "Resultados de «{x}»", buscandoEn: "Buscando en {x}…", buscado: "buscado como {x}", otra: "Buscar otra cosa", otraVez: "Probar de nuevo",
+      soloChino: "Videos hablados en chino", cualquiera: "Videos en cualquier idioma", aTodos: "Buscar en cualquier idioma", aChino: "Buscar solo en chino", dePc: "Video de tu PC",
+      nadaEnChino: "No encontré videos hablados en chino con esas palabras. Probá con otras, o buscá en cualquier idioma.", nada: "No encontré videos con esas palabras. Probá con otras.", fallo: "No pude buscar en {x}.", falloTodo: "No pude buscar. Fijate que tu PC tenga internet.",
       agregar: "Agregar", yaEsta: "En tus videos", ver: "Ver", vistas: "{x} vistas", mil: " mil", millon: " M", agregado: "Listo. Tu PC lo está preparando y va a aparecer en tus videos.",
       permiso: "La primera vez, la tele te pide permiso. En la lista que se abre, buscá Zimu Stream, activala y volvé con el botón Atrás.", permisoSi: "Abrir la lista", permisoNo: "Ahora no",
       opciones: "Opciones", subtitulos: "Subtítulos", traduccion: "Traducción", tamano: "Tamaño", velocidad: "Velocidad", principio: "Ver desde el principio",
@@ -40,10 +41,11 @@
       sinSubs: "Subtitles are being prepared. They will show up on their own.", cargando: "Loading…", esperando: "Waiting for your PC…",
       noAnda: "The TV could not play this video.", nadieHabla: "Nobody speaks in this video, so it has no subtitles.",
       copia: "Your PC is adapting it for this TV: {x}%", sinLugar: "There isn't enough disk space on your PC to prepare this video.", traduciendo: "Translating to English…", sinRed: "Your PC is not answering. Make sure it is on.",
-      buscarTexto: "Type what you want to watch and I'll search YouTube, Bilibili and other sites.", escribir: "Type", volver: "Back", queBuscar: "What do you want to watch?",
+      buscarTexto: "Type what you want to watch in English and I'll find videos spoken in Chinese on YouTube, Bilibili and other sites.", escribir: "Type", volver: "Back", queBuscar: "What do you want to watch?",
       celular: "Or from your phone", conQr: "Point your camera at it. Whatever you search for or paste there shows up here.", sinQr: "Also from your phone: open a video, tap Share and pick Zimu Stream. It shows up here on its own.",
-      resultados: "Results for “{x}”", buscandoEn: "Searching {x}…", buscado: "searched as {x}", enChino: "Search {x} everywhere", otra: "New search", otraVez: "Try again",
-      nada: "I couldn't find videos with those words. Try different ones.", fallo: "I couldn't search {x}.", falloTodo: "I couldn't search. Make sure your PC is online.",
+      resultados: "Results for “{x}”", buscandoEn: "Searching {x}…", buscado: "searched as {x}", otra: "New search", otraVez: "Try again",
+      soloChino: "Videos spoken in Chinese", cualquiera: "Videos in any language", aTodos: "Search in any language", aChino: "Search in Chinese only", dePc: "Video from your PC",
+      nadaEnChino: "I couldn't find videos spoken in Chinese with those words. Try different ones, or search in any language.", nada: "I couldn't find videos with those words. Try different ones.", fallo: "I couldn't search {x}.", falloTodo: "I couldn't search. Make sure your PC is online.",
       agregar: "Add", yaEsta: "In your videos", ver: "Watch", vistas: "{x} views", mil: "K", millon: "M", agregado: "Done. Your PC is getting it ready and it will show up in your videos.",
       permiso: "The first time, your TV asks for permission. In the list that opens, find Zimu Stream, turn it on and press the Back button.", permisoSi: "Open the list", permisoNo: "Not now",
       opciones: "Options", subtitulos: "Subtitles", traduccion: "Translation", tamano: "Size", velocidad: "Speed", principio: "Watch from the beginning",
@@ -105,6 +107,9 @@
   // Los mismos dibujos que en la PC, el celular y la página. tv.css muestra uno: el sol lleva a los colores claros y la luna a los oscuros
   const SOL_Y_LUNA = '<svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="luna" viewBox="0 0 24 24"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg>';
 
+  /** De dónde salió: "YouTube · 李子柒". */
+  const deDonde = (v) => [v.sitio, v.sitio ? v.canal : T.dePc].filter(Boolean).join(" · ");
+
   function tarjeta(v) {
     const el = nuevo("div", "video"), foto = nuevo("div", "foto");
     if (v.thumb_url) foto.style.backgroundImage = `url("${encodeURI(v.thumb_url.charAt(0) === "/" ? BASE + v.thumb_url : v.thumb_url)}")`;
@@ -115,14 +120,14 @@
       barra.style.width = `${entre(100 * Vistos.parte(v.id), 2, 100)}%`;
       foto.append(barra);
     }
-    el.append(foto, nuevo("div", "nombre", v.titulo || ""));
+    el.append(foto, nuevo("div", "nombre", v.titulo || ""), nuevo("div", "canal", deDonde(v)));
     return { el, id: v.id, hacer: () => abrir(v) };
   }
 
   function pintarBiblioteca() {
     const baja = general.downloader && general.downloader.current;
     // solo se redibuja si cambio algo que se ve
-    const huella = JSON.stringify([general.videos.map((v) => [v.id, v.titulo, v.estado, v.progreso, v.thumb_url, v.has_video, Vistos.de(v.id)]), act.stage, act.pct, baja && [baja.title, Math.round(baja.progress || 0)]]);
+    const huella = JSON.stringify([general.videos.map((v) => [v.id, v.titulo, v.canal, v.estado, v.progreso, v.thumb_url, v.has_video, Vistos.de(v.id)]), act.stage, act.pct, baja && [baja.title, Math.round(baja.progress || 0)]]);
     if (huella === pintado) return;
     pintado = huella;
 
@@ -196,13 +201,14 @@
 
   // ---- El buscador: una fila por sitio, que se corre para el costado. Cada sitio aparece apenas contesta (buscador.py)
   const SITIOS = { youtube: "YouTube", bilibili: "Bilibili", cctv: "CCTV", archive: "Internet Archive", odysee: "Odysee", rtve: "RTVE Play", niconico: "Niconico" };
-  let busca = null; // { texto, sitios, cabeza, movio }
+  const SIN_CHINO = ["rtve", "niconico"]; // estos, solo cuando se busca en cualquier idioma
+  let busca = null; // { texto, todos, sitios, cabeza, movio }
 
-  function buscar(texto) {
+  function buscar(texto, todos) {
     cerrarCuadro();
     busca = {
-      texto, movio: false, cabeza: nuevo("h2"),
-      sitios: Object.keys(SITIOS).map((id) => ({ id, el: nuevo("div"), tira: nuevo("div", "fila"), cosas: [], pagina: 0, mas: false, buscado: "", va: false, fallo: false })),
+      texto, todos, movio: false, cabeza: nuevo("h2"),
+      sitios: Object.keys(SITIOS).filter((id) => todos || SIN_CHINO.indexOf(id) < 0).map((id) => ({ id, el: nuevo("div"), tira: nuevo("div", "fila"), cosas: [], pagina: 0, mas: false, buscado: "", va: false, fallo: false })),
     };
     llenar($("filas"), busca.cabeza, ...busca.sitios.map((s) => s.el));
     busca.sitios.forEach(traer);
@@ -220,7 +226,7 @@
     s.va = true;
     s.fallo = false;
     let d = null;
-    try { d = await pedir(`/api/web/buscar?sitio=${s.id}&q=${encodeURIComponent(b.texto)}&pagina=${pagina}&lang=${ingles ? "en" : "es"}`); } catch (e) { /* la PC no contesto */ }
+    try { d = await pedir(`/api/web/buscar?sitio=${s.id}&q=${encodeURIComponent(b.texto)}&pagina=${pagina}&lang=${ingles ? "en" : "es"}${b.todos ? "&idiomas=todos" : ""}`); } catch (e) { /* la PC no contesto */ }
     s.va = false;
     if (b !== busca) return; // mientras tanto busco otra cosa
     if (d && !d.fallo) {
@@ -230,7 +236,7 @@
       s.buscado = d.buscado;
       s.cosas = s.cosas.concat(nuevas);
       s.tira.append(...nuevas.map((c) => c.el));
-      if (pagina === 1 && nuevas.length) llenar(s.el, nuevo("h2", "", SITIOS[s.id] + (d.buscado ? ` · ${T.buscado.replace("{x}", d.buscado)}` : "")), s.tira);
+      if (pagina === 1 && nuevas.length) llenar(s.el, nuevo("h2", "", SITIOS[s.id] + (b.todos && d.buscado ? ` · ${T.buscado.replace("{x}", d.buscado)}` : "")), s.tira);
       nuevas.slice(0, 5).forEach((c) => c.verFoto());
     } else if (pagina === 1) s.fallo = true;
     else s.mas = false;
@@ -247,16 +253,17 @@
         pintarBusqueda();
       }));
     }
-    if (chino) arriba.push(boton(T.enChino.replace("{x}", chino.buscado), "chino", () => buscar(chino.buscado))); // en todos, sin tener que escribirlo
+    arriba.push(boton(b.todos ? T.aChino : T.aTodos, "idiomas", () => buscar(b.texto, !b.todos)));
     arriba.push(boton(T.otra, "buscar", cuadroBuscar));
     llenar($("botones"), ...arriba.map((x) => x.el));
     llenar(b.cabeza, nuevo("strong", "", T.resultados.replace("{x}", b.texto)), nuevo("span", "", faltan.length ? T.buscandoEn.replace("{x}", nombres(faltan))
-      : fallaron.length === b.sitios.length ? T.falloTodo : fallaron.length ? T.fallo.replace("{x}", nombres(fallaron)) : hay ? "" : T.nada));
+      : fallaron.length === b.sitios.length ? T.falloTodo : fallaron.length ? T.fallo.replace("{x}", nombres(fallaron)) : hay ? `${b.todos ? T.cualquiera : T.soloChino}${chino && !b.todos ? ` · ${T.buscado.replace("{x}", chino.buscado)}` : ""}`
+        : b.todos ? T.nada : T.nadaEnChino));
     filas = [arriba].concat(b.sitios.filter((s) => s.cosas.length).map((s) => s.cosas));
     let esta = null;
     if (b.movio) filas.forEach((f, i) => f.forEach((c, j) => { if (c.id === foco.id) esta = [i, j]; }));
     if (esta) enfocar(esta[0], esta[1]);
-    else enfocar(b.movio ? foco.fila : Math.min(1, filas.length - 1), b.movio ? foco.col : 0); // hasta que toque algo, en el primer resultado
+    else enfocar(b.movio ? foco.fila : Math.min(1, filas.length - 1), b.movio ? foco.col : hay || !faltan.length ? 0 : 9); // hasta que toque algo, en el primer resultado
   }
 
   /** Cuantas tarjetas de esa fila quedaron corridas a la izquierda. */
@@ -435,6 +442,7 @@
     $("biblioteca").hidden = true;
     $("reproductor").hidden = false;
     $("titulo").textContent = v.titulo || "";
+    $("origen").textContent = deDonde(v);
     const veces = leer("ayuda", 0);
     if (veces < 3) { // las primeras veces cuenta para que sirve cada tecla
       guardar("ayuda", veces + 1);

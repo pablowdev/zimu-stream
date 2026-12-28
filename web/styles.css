@@ -383,9 +383,12 @@ input:focus, select:focus { border-color: var(--accent-text); }
 /* ---- El buscador (buscador.js): de cada sitio, unos pocos y un botón para ver más */
 .buscando > :not(.hero-card):not(.found) { display: none !important; }
 .found-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.found-head h2 { flex: 1 1 200px; margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.found-what { flex: 1 1 200px; min-width: 0; }
+.found-head h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.found-what p { margin: 2px 0 0; }
+.found-what p span { word-break: keep-all; overflow-wrap: anywhere; } /* las palabras en chino, enteras */
 .found-head .btn { flex: none; }
-.found-head [data-found="chino"] { order: 1; }
+.found-head [data-found="idiomas"] { order: 1; }
 .found-site { margin: 16px 0 26px; }
 .found-site h3 { margin: 0 0 10px; font-size: 1rem; }
 .found-site h3 small { margin-left: 6px; font-weight: 400; color: var(--muted); }
@@ -401,7 +404,7 @@ input:focus, select:focus { border-color: var(--accent-text); }
 .found-more { margin-top: 14px; }
 .found-foot { color: var(--muted); font-size: 0.9rem; }
 @media (min-width: 640px) {
-  .found-head [data-found="chino"] { order: 0; }
+  .found-head [data-found="idiomas"] { order: 0; }
   .found-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 16px; }
   .found-card { display: flex; flex-direction: column; gap: 8px; }
   .found-info { flex: 1; }
@@ -621,6 +624,7 @@ input:focus, select:focus { border-color: var(--accent-text); }
   cursor: pointer;
 }
 .video-card-meta { font-size: 0.8rem; color: var(--muted); }
+.video-card-meta b { font-weight: 600; color: var(--soft); }
 .video-card-err { font-size: 0.78rem; color: var(--accent-text); background: rgba(var(--accent-rgb), 0.12); padding: 6px 8px; border-radius: 8px; }
 .video-card-low { display: flex; align-items: center; gap: 8px; }
 .history-help { flex-basis: 100%; font-size: 0.83rem; color: var(--amber); background: rgba(var(--amber-rgb), 0.12); padding: 8px 10px; border-radius: 8px; }
@@ -653,6 +657,12 @@ input:focus, select:focus { border-color: var(--accent-text); }
 }
 .player-title-wrap { flex: 1; min-width: 200px; }
 .player-title-wrap h2 { margin: 0; font-size: 1.08rem; line-height: 1.25; }
+.player-title-wrap a { color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.player-title-wrap a:hover { text-decoration: underline; }
+@media (max-width: 600px) { /* en el celular, el link al original va en su propio renglon */
+  #playerSource:not([hidden]) { display: block; margin-top: 2px; }
+  #playerSource > span { display: none; }
+}
 .player-header-actions { display: flex; gap: 8px; }
 
 .study-layout {

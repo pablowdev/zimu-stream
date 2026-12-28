@@ -314,10 +314,10 @@ class PcSyncManager(private val store: LocalVideoStore) {
         return executeJson("GET", "/api/web/lookup?text=$enc")
     }
 
-    /** Lo que encuentra la PC en uno de los sitios del buscador. */
-    fun search(site: String, text: String, page: Int, lang: String): JSONObject {
+    /** Lo que encuentra la PC en uno de los sitios del buscador: lo hablado en chino, o en cualquier idioma. */
+    fun search(site: String, text: String, page: Int, lang: String, anyLanguage: Boolean): JSONObject {
         val enc = URLEncoder.encode(text, "UTF-8")
-        return executeJson("GET", "/api/web/buscar?sitio=$site&q=$enc&pagina=$page&lang=$lang")
+        return executeJson("GET", "/api/web/buscar?sitio=$site&q=$enc&pagina=$page&lang=$lang" + if (anyLanguage) "&idiomas=todos" else "")
     }
 
     /** Sin la PC: le pregunta a YouTube desde el celular, sin cuenta. Pide solo lo que se muestra. */

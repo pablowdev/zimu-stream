@@ -11,7 +11,7 @@ YouTube and Bilibili videos, movies and series, with Chinese, pinyin and English
 - **Three subtitles at once:** simplified Chinese, pinyin with a color for each tone, and English or Spanish. Hide the ones you no longer need. If the video has no Chinese subtitles, your PC listens to it and writes them.
 - **Every word explained:** how it's read, what it means and its HSK level, and flashcards to review it, in the app or in Anki.
 - **Online videos and your own files:** YouTube, Bilibili, TikTok and 20 more sites, or any video on your PC.
-- **One search for everything:** type what you want to watch and it looks on YouTube, Bilibili and 5 more sites at once, on your PC, your phone or your TV.
+- **A search for videos in Chinese:** type what you want to watch in English and get videos spoken in Chinese, from YouTube, Bilibili and 3 more sites, on your PC, your phone or your TV.
 - **And for everything else you watch, subtitles on time:** it uses the ones that exist, syncs them if they're off, translates them with AI, or writes them from scratch by listening to the video. Everything runs on your PC.
 - **In Stremio too:** its addon brings the three subtitles to Chinese movies and series, and one on time to all the others, with or without RealDebrid.
 
@@ -28,7 +28,7 @@ Videos de YouTube y Bilibili, películas y series, con los subtítulos en chino,
 - **Tres subtítulos a la vez:** chino simplificado, pinyin con un color para cada tono y español o inglés. Escondés los que ya no necesitás. Si el video no los tiene en chino, tu PC lo escucha y los escribe.
 - **Cada palabra, explicada:** cómo se lee, qué significa y su nivel de HSK, y tarjetas para repasarla, en la app o en Anki.
 - **Videos de internet y tus propios archivos:** YouTube, Bilibili, TikTok y 20 sitios más, o cualquier video de tu PC.
-- **Un solo buscador:** escribís qué querés ver y lo busca a la vez en YouTube, Bilibili y 5 sitios más, desde la PC, el celular o la tele.
+- **Un buscador de videos en chino:** escribís en español qué querés ver y te trae videos hablados en chino, de YouTube, Bilibili y 3 sitios más, en la PC, el celular o la tele.
 - **Y para todo lo demás que mires, subtítulos a tiempo:** usa los que ya existen, los acomoda si van corridos, los traduce con inteligencia artificial o los escribe desde cero escuchando el video. Todo en tu PC.
 - **También en Stremio:** su addon lleva los tres subtítulos a las películas y series chinas, y uno a tiempo a todas las demás, con o sin RealDebrid.
 

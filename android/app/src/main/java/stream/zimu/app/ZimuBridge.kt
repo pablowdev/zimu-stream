@@ -238,8 +238,13 @@ class ZimuBridge(
     }
 
     @JavascriptInterface
-    fun searchOnPc(cbId: Int, site: String, text: String, page: Int, lang: String) = runAsync(cbId) {
-        pcSync.search(site, text, page, lang)
+    fun searchOnPc(cbId: Int, site: String, text: String, page: Int, lang: String, anyLanguage: Boolean) = runAsync(cbId) {
+        pcSync.search(site, text, page, lang, anyLanguage)
+    }
+
+    @JavascriptInterface
+    fun toChinese(cbId: Int, text: String, lang: String) = runAsync(cbId) {
+        translator.toChinese(text, lang)
     }
 
     @JavascriptInterface

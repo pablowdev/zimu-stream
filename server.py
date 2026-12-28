@@ -49,6 +49,7 @@ import instalado
 import lectura
 import propios
 import teles
+import temas
 import traductor
 import vistos
 import web_app
@@ -69,7 +70,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.3.1"
+VERSION = "3.4.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 
@@ -1136,7 +1137,7 @@ _ia_wake = threading.Event()
 _ia_asked = {}  # peliculas y series abiertas: (kind, vid, i, idioma) -> (prioridad, cuando). Los videos propios se buscan solos
 _ia_now = {"estado": "", "titulo": "", "falta": 0, "ritmo": 0.0, "hasta": 0.0}  # hasta: queda prendida un rato despues de una busqueda
 _gpu_use = {"apuro": 0, "ia": 0}
-_ia_words = {}  # lo que se busco en los sitios chinos: {texto: Future con el chino}
+_ia_words = {}  # lo que se busco: {(texto, idioma): en chino, o el Future que lo va a decir}
 _ia_one = ThreadPoolExecutor(1)
 arreglos = arreglo.Arreglos(sys.modules[__name__])  # los subtitulos a tiempo de cualquier pelicula o serie
 
@@ -1363,31 +1364,51 @@ def ia_un_rato(hacer, *que):
 
 
 def ia_alistar():
-    """Alguien empezo a escribir en el buscador. En los sitios chinos se busca en chino, y prender el traductor lleva de 20 segundos a un minuto."""
+    """Alguien empezo a escribir en el buscador. Se busca en chino, y prender el traductor lleva de 20 segundos a un minuto."""
     if ia_activa() and ia.listo():
         _ia_now["hasta"] = time.time() + 120
         if not ia.abierto():
             _ia_one.submit(ia_un_rato, ia.abrir)
 
 
-def en_chino(text):
-    """Lo que se busca en los sitios chinos, en chino.  "" si ya lo esta, o si la IA no esta a mano o tarda: ahi se busca como se escribio."""
-    key = text.lower()
-    if traductor.HAN.search(text) or not ia_activa() or not ia.listo():
+def glosas(lang):
+    """Lo que sabe el diccionario, para usarlo al reves (temas.py): [(palabra, que tan rara es, [significados])]."""
+    hsk, otras = hsk_table(), otras_palabras()
+    rara = lambda w: (hsk.get(w) or {}).get("q") or 90000
+    if lang == "en":
+        nombre = lambda f: (f.get("i") or {}).get("y", "")[:1].isupper()  # apellidos
+        return [(w, rara(w), [m for f in e["f"] if not nombre(f) for m in f.get("m", [])]) for w, e in hsk.items()] + [(w, 50000, [x[1]]) for w, x in otras.items()]
+    return [(k.split("|")[0], rara(k.split("|")[0]), [v]) for k, v in _significados.items()] + [(w, 50000, [x[2]]) for w, x in otras.items()]
+
+
+def en_chino(text, lang="es"):
+    """Lo que se busca, en chino.  "" si ya lo esta o si no hay como: ahi se busca como se escribio.  Lo mejor es la IA, pero apagada tarda:
+    entonces lo dice el diccionario, que es en el momento, y a ella se la espera solo si a el le falta alguna palabra."""
+    if traductor.HAN.search(text):
         return ""
-    with _ia_lock:  # varios sitios lo piden a la vez: se traduce una sola
+    key, hay_ia, suelto = (text.lower(), lang), ia_activa() and ia.listo(), lambda: temas.al_chino(text, lang, lambda: glosas(lang))
+    with _ia_lock:  # varios sitios lo piden a la vez: se traduce una sola, y al pedir mas resultados sigue siendo lo mismo
         if len(_ia_words) > 300:
             _ia_words.clear()
-        f = _ia_words.get(key)
-        if f is None:
-            f = _ia_words[key] = _ia_one.submit(ia_un_rato, ia.palabras, text)
+        zh = _ia_words.get(key) or temas.exacto(text) or (not (hay_ia and ia.abierto()) and suelto())
+        if not zh:
+            if not hay_ia:
+                return ""
+            zh = _ia_one.submit(ia_un_rato, ia.palabras, text)
+        _ia_words[key] = zh
+    if isinstance(zh, str):
+        return zh
+    otra = suelto()
     try:
-        return f.result(35)  # el celular espera 45, y falta que conteste el sitio
+        sale = zh.result(6 if otra else 35)  # el celular espera 45, y falta que conteste el sitio
     except Exception as e:
-        if f.done():
-            _ia_words.pop(key, None)  # la proxima se intenta de nuevo
-            log("IA: no pude pasar al chino lo que se busca:", repr(e))
-        return ""
+        if not otra and not zh.done():
+            return ""  # cuando termina queda anotado: si la busca de nuevo, ya esta
+        log("IA: no pude pasar al chino lo que se busca:", repr(e))
+        sale = ""
+    with _ia_lock:
+        _ia_words[key] = sale = sale or otra  # si no salio de ningun lado, la proxima se intenta de nuevo
+    return sale
 
 
 def ia_skip(job):
@@ -1900,6 +1921,11 @@ def en_youtube(e):
 def yt_url(e):
     """La pagina del video ("" si es un archivo tuyo)."""
     return e.get("url") or (f"https://www.youtube.com/watch?v={e['id']}" if en_youtube(e) else "")
+
+
+def yt_sitio(e):
+    """De donde viene: "YouTube", "Bilibili"… ("" si es un archivo tuyo)."""
+    return getattr(enlaces.reconocer(yt_url(e)), "nombre", "")
 
 
 def yt_update(vid, **fields):
@@ -2905,7 +2931,7 @@ def yt_meta(e, full=False, base=""):
     vid = e["id"]
     dur = int(e.get("duracion") or 0)
     state = YT_STATES.get(e.get("estado"), e.get("estado") or "")
-    desc = " · ".join(x for x in (e.get("canal"), f"{dur // 60}:{dur % 60:02d}" if dur else "", state) if x)
+    desc = " · ".join(x for x in (yt_sitio(e), e.get("canal"), f"{dur // 60}:{dur % 60:02d}" if dur else "", state) if x)
     meta = {"id": YT_PREFIX + vid, "type": "movie", "name": e.get("titulo") or vid, "posterShape": "landscape",
             "poster": yt_thumb(e, base) or f"{base}/youtube/icono-512.png?v=2", "description": desc, "releaseInfo": (e.get("fecha") or "")[:4]}
     if full:

@@ -630,6 +630,7 @@
           has_subs: Boolean(v.cues && v.cues.length),
           has_en: Boolean(v.has_en),
           thumb_data_url: v.thumb_data_url || "",
+          url: v.url || "",
           youtube_id: v.youtube_id || "",
           offline: true,
         });
@@ -765,6 +766,7 @@
     const rec = {
       id: videoId,
       source: "pc_offline",
+      url: v.url || "",
       titulo: v.titulo || videoId,
       canal: v.canal || "",
       duracion: v.duracion || 0,

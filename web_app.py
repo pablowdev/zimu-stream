@@ -817,7 +817,7 @@ def _stremio_install_page(srv, base, is_remote=False):
     return f"""<!doctype html><html lang="{srv.idioma()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#262624">
-<script src="/app/tema.js?v=32"></script>
+<script src="/app/tema.js?v=33"></script>
 <title>{esc(says["title"])}</title>
 <style>
 :root{{--bg:#262624;--card:#30302e;--tag:#3a3a37;--line:rgba(245,240,225,.14);--text:#f5f3ec;--muted:#b8b4a8;--accent:#c44e3c;--over:#cb5644;--mark:#f09a83;--warn:#e3bb6b;color-scheme:dark}}
@@ -923,7 +923,7 @@ def _serialize_video(srv, e, anki_done, anki_pend):
     return {
         "id": vid,
         "titulo": e.get("titulo") or vid,
-        "canal": e.get("canal") or ("Video de tu PC" if e.get("local") else ""),
+        "canal": e.get("canal") or ("Video de tu PC" if e.get("local") and not srv.yt_sitio(e) else ""),
         "duracion": int(e.get("duracion") or 0),
         "estado": estado,
         "estado_texto": srv.YT_STATES.get(estado, estado),
@@ -931,6 +931,7 @@ def _serialize_video(srv, e, anki_done, anki_pend):
         "error": srv.yt_error_text(e) if estado == "error" else "",
         "origen": e.get("origen") or "",
         "url": srv.yt_url(e),
+        "sitio": srv.yt_sitio(e),
         "origen_chino": e.get("origen_chino") or "",
         "subs_de": srv.yt_subs_from(e),
         "chino": "idioma" not in (cache_data or {}),  # si no: sin pinyin ni palabras, y "zh" trae lo que se dice en su idioma
@@ -1506,7 +1507,7 @@ def handle_get(handler, srv, path):
         return True
 
     if path == "/api/web/buscar":
-        handler.send(*buscar_videos(srv, *((query.get(k) or [""])[0] for k in ("q", "sitio", "pagina", "lang"))))
+        handler.send(*buscar_videos(srv, *((query.get(k) or [""])[0] for k in ("q", "sitio", "pagina", "lang", "idiomas"))))
         return True
 
     if path == "/api/web/lookup":
@@ -1971,9 +1972,9 @@ def agregar_videos(srv, texto, origen, opciones=None):
     return 200, out
 
 
-def buscar_videos(srv, q, sitio, pagina, idioma):
-    """Lo que encuentra uno de los sitios del buscador (buscador.py), y cuales ya estan en la biblioteca. Que un sitio no conteste no es una
-    falla de esta PC: va con codigo 200, y la pantalla sigue con los demas."""
+def buscar_videos(srv, q, sitio, pagina, idioma, idiomas):
+    """Lo que encuentra uno de los sitios del buscador (buscador.py), y cuales ya estan en la biblioteca. idiomas: "todos", o lo hablado en
+    chino. Que un sitio no conteste no es una falla de esta PC: va con codigo 200, y la pantalla sigue con los demas."""
     if sitio == "preparar":  # todavia esta escribiendo
         srv.ia_alistar()
         return 200, "{}"
@@ -1981,7 +1982,8 @@ def buscar_videos(srv, q, sitio, pagina, idioma):
     if not q or sitio not in buscador.SITIOS:
         return 400, '{"error":"No entendí qué hay que buscar."}'
     try:
-        d = buscador.buscar(sitio, q, min(buscador.PAGINAS, int(pagina)) if re.fullmatch(r"[1-9]\d?", pagina) else 1, idioma, srv.ydl, srv.en_chino)
+        d = buscador.buscar(sitio, q, min(buscador.PAGINAS, int(pagina)) if re.fullmatch(r"[1-9]\d?", pagina) else 1, idioma, srv.ydl,
+                            lambda texto: srv.en_chino(texto, idioma), idiomas == "todos")
     except buscador.NoContesta as e:
         srv.log("Buscador:", sitio, "no contesto:", str(e)[:200])
         d = {"sitio": sitio, "nombre": buscador.NOMBRES[sitio], "buscado": "", "mas": False, "videos": [], "fallo": True}

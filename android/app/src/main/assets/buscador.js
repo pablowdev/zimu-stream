@@ -1,19 +1,25 @@
 /* El buscador de la PC y el celular (assets/buscador.js es una copia igual). Les pregunta a todos los sitios a la vez y cada uno aparece
-   apenas contesta: primero unos pocos resultados, y un botón para ver más. La tele tiene el suyo, para el control remoto (tv/tv.js). */
+   apenas contesta: primero unos pocos resultados, y un botón para ver más. Trae los videos hablados en chino, salvo que se pidan los de
+   cualquier idioma. La tele tiene el suyo, para el control remoto (tv/tv.js). */
 window.ZimuBuscador = (() => {
   "use strict";
   const SITIOS = ["youtube", "bilibili", "cctv", "archive", "odysee", "rtve", "niconico"]; // los de buscador.py, en el orden en que se muestran
+  const SIN_CHINO = ["rtve", "niconico"]; // estos, solo cuando se busca en cualquier idioma
   const TEXTOS = {
     es: {
-      titulo: (q) => `Resultados de «${q}»`, cerrar: "✕ Cerrar", buscando: (n) => `Buscando en ${n}…`, buscado: (q) => `buscado como ${q}`, enChino: (q) => `Buscar ${q} en todos`,
+      titulo: (q) => `Resultados de «${q}»`, cerrar: "✕ Cerrar", buscando: (n) => `Buscando en ${n}…`, buscado: (q) => `buscado como ${q}`,
+      soloChino: "Videos hablados en chino", cualquiera: "Videos en cualquier idioma", aTodos: "Buscar en cualquier idioma", aChino: "Buscar solo en chino",
       mas: (n) => `Ver más de ${n}`, buscandoMas: "Buscando…", agregar: "+ Agregar", agregando: "Agregando…", agregado: "✓ Agregado", ver: "▶ Ver",
       abrir: (n) => `Verlo en ${n}`, vistas: (n) => `${n} vistas`, nada: "No encontré videos con esas palabras. Probá con otras.",
+      nadaEnChino: "No encontré videos hablados en chino con esas palabras. Probá con otras, o buscá en cualquier idioma.",
       fallo: (n) => `No pude buscar en ${n}.`, falloTodo: "No pude buscar. Fijate que tu PC tenga internet.", otraVez: "Probar de nuevo",
     },
     en: {
-      titulo: (q) => `Results for “${q}”`, cerrar: "✕ Close", buscando: (n) => `Searching ${n}…`, buscado: (q) => `searched as ${q}`, enChino: (q) => `Search ${q} everywhere`,
+      titulo: (q) => `Results for “${q}”`, cerrar: "✕ Close", buscando: (n) => `Searching ${n}…`, buscado: (q) => `searched as ${q}`,
+      soloChino: "Videos spoken in Chinese", cualquiera: "Videos in any language", aTodos: "Search in any language", aChino: "Search in Chinese only",
       mas: (n) => `More from ${n}`, buscandoMas: "Searching…", agregar: "+ Add", agregando: "Adding…", agregado: "✓ Added", ver: "▶ Watch",
       abrir: (n) => `Watch it on ${n}`, vistas: (n) => `${n} views`, nada: "I couldn't find videos with those words. Try different ones.",
+      nadaEnChino: "I couldn't find videos spoken in Chinese with those words. Try different ones, or search in any language.",
       fallo: (n) => `I couldn't search ${n}.`, falloTodo: "I couldn't search. Make sure your PC is online.", otraVez: "Try again",
     },
   };
@@ -24,11 +30,11 @@ window.ZimuBuscador = (() => {
     return h ? `${h}:${dos(m)}:${dos(s % 60)}` : `${m}:${dos(s % 60)}`;
   }
 
-  /** lugar: donde se muestra. idioma(): "es" o "en". pedir(sitio, texto, pagina): lo que contesta la PC (buscador.py); sitios(): en cuáles
-      se puede buscar ahora, y aviso(): qué decir si no son todos. agregar(video) contesta si lo agregó; ver(video) abre uno que
+  /** lugar: donde se muestra. idioma(): "es" o "en". pedir(sitio, texto, pagina, todos): lo que contesta la PC (buscador.py), con todos si es
+      en cualquier idioma; sitios(): en cuáles se puede buscar ahora, y aviso(): qué decir si no son todos. agregar(video) contesta si lo agregó; ver(video) abre uno que
       ya está; abrir(link) muestra la página del video. alCambiar(texto): lo que se está buscando, o "" si se cerró. */
   function crear({ lugar, idioma, pedir, sitios = () => SITIOS, aviso = () => "", agregar, ver, abrir, alCambiar }) {
-    let texto = "", vuelta = 0, lista = [], alistado = 0;
+    let texto = "", todos = false, vuelta = 0, lista = [], alistado = 0;
     const t = (clave, x) => { const v = TEXTOS[idioma()][clave]; return typeof v === "function" ? v(x) : v; };
     const cabeza = document.createElement("div"), pie = document.createElement("div");
     cabeza.className = "found-head";
@@ -53,8 +59,9 @@ window.ZimuBuscador = (() => {
 
     function pintar(s) {
       s.el.hidden = !s.videos.length;
+      if (s.videos.length < 5) s.todo = true; // entran todos
       s.el.className = `found-site${s.todo ? "" : " found-few"}`;
-      s.el.innerHTML = `<h3>${esc(nombre(s.id))}${s.buscado ? ` <small lang="zh-Hans">${esc(t("buscado", s.buscado))}</small>` : ""}</h3>
+      s.el.innerHTML = `<h3>${esc(nombre(s.id))}${todos && s.buscado ? ` <small lang="zh-Hans">${esc(t("buscado", s.buscado))}</small>` : ""}</h3>
         <div class="found-grid">${s.videos.map((v, i) => tarjeta(s, v, i)).join("")}</div>`;
       pintarMas(s);
     }
@@ -65,9 +72,10 @@ window.ZimuBuscador = (() => {
       s.el.insertAdjacentHTML("beforeend", `<button type="button" class="btn btn-subtle btn-sm found-more" data-found="mas"${s.busca ? " disabled" : ""}>${esc(s.busca ? t("buscandoMas") : t("mas", nombre(s.id)))}</button>`);
     }
     function pintarCabeza() {
-      const chino = (lista.find((s) => s.buscado) || {}).buscado; // para encontrar videos en chino también en los demás, sin saber escribirlo
-      cabeza.innerHTML = `<h2>${esc(t("titulo", texto))}</h2>
-        ${chino ? `<button type="button" class="btn btn-subtle btn-sm" data-found="chino" data-q="${esc(chino)}" lang="zh-Hans">${esc(t("enChino", chino))}</button>` : ""}
+      const chino = (lista.find((s) => s.buscado) || {}).buscado;
+      cabeza.innerHTML = `<div class="found-what"><h2>${esc(t("titulo", texto))}</h2>
+          <p class="muted small">${esc(t(todos ? "cualquiera" : "soloChino"))}${chino && !todos ? ` · <span lang="zh-Hans">${esc(t("buscado", chino))}</span>` : ""}</p></div>
+        <button type="button" class="btn btn-subtle btn-sm" data-found="idiomas">${esc(t(todos ? "aChino" : "aTodos"))}</button>
         <button type="button" class="btn btn-ghost btn-sm" data-found="cerrar">${esc(t("cerrar"))}</button>`;
     }
     function pintarPie() {
@@ -75,7 +83,7 @@ window.ZimuBuscador = (() => {
       const faltan = lista.filter((s) => s.busca && !s.pagina), fallaron = lista.filter((s) => s.fallo), dice = [];
       if (faltan.length) dice.push(esc(t("buscando", nombres(faltan))));
       else {
-        if (!lista.some((s) => s.videos.length) && fallaron.length < lista.length) dice.push(esc(t("nada")));
+        if (!lista.some((s) => s.videos.length) && fallaron.length < lista.length) dice.push(esc(t(todos ? "nada" : "nadaEnChino")));
         if (fallaron.length) {
           const cual = fallaron.length === lista.length ? t("falloTodo") : t("fallo", nombres(fallaron));
           dice.push(`${esc(cual)} <button type="button" class="btn-link" data-found="otra">${esc(t("otraVez"))}</button>`);
@@ -91,7 +99,7 @@ window.ZimuBuscador = (() => {
       s.fallo = false;
       if (s.pagina) pintarMas(s);
       let d = null;
-      try { d = await pedir(s.id, texto, pagina); } catch { /* la PC no contestó */ }
+      try { d = await pedir(s.id, texto, pagina, todos); } catch { /* la PC no contestó */ }
       if (esta !== vuelta) return; // mientras tanto buscó otra cosa
       s.busca = false;
       if (!d || d.fallo) s.fallo = true;
@@ -107,16 +115,17 @@ window.ZimuBuscador = (() => {
       pintarPie();
     }
 
-    /** Mientras se escribe: en los sitios chinos se busca en chino, y el traductor de la PC tarda en prenderse. */
+    /** Mientras se escribe: se busca en chino, y el traductor de la PC tarda en prenderse. */
     function escribiendo(que) {
       if (que.trim().length < 3 || Date.now() - alistado < 60000 || sitios().length < 2 || /[\u3400-\u9fff]/.test(que) || window.ZimuEnlaces.hayLink(que)) return;
       alistado = Date.now();
-      pedir("preparar", "", 1).catch(() => {});
+      pedir("preparar", "", 1, false).catch(() => {});
     }
-    function buscar(que) {
+    function buscar(que, enTodos = false) {
       vuelta += 1;
       texto = que.replace(/\s+/g, " ").trim().slice(0, 100);
-      lista = sitios().map((id) => ({ id, el: document.createElement("section"), videos: [], pagina: 0, todo: false }));
+      todos = enTodos;
+      lista = sitios().filter((id) => todos || !SIN_CHINO.includes(id)).map((id) => ({ id, el: document.createElement("section"), videos: [], pagina: 0, todo: false }));
       lista.forEach((s) => { s.el.hidden = true; });
       lugar.replaceChildren(cabeza, ...lista.map((s) => s.el), pie);
       lugar.hidden = false;
@@ -141,7 +150,7 @@ window.ZimuBuscador = (() => {
       e.preventDefault();
       const que = b.dataset.found, s = lista.find((x) => x.el.contains(b));
       if (que === "cerrar") return cerrar();
-      if (que === "chino") return buscar(b.dataset.q);
+      if (que === "idiomas") return buscar(texto, !todos);
       if (que === "otra") {
         lista.filter((x) => x.fallo).forEach(traer);
         return pintarPie();

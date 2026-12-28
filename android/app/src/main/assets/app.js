@@ -13,7 +13,7 @@
       pillYtReady: "● YouTube listo",
       pillPhoneOnly: "● Celular",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos en chino, pinyin y español.",
+      heroDesc: "Buscá videos hablados en chino o pegá un link, y miralos con subtítulos en chino, pinyin y español.",
       urlPlaceholder: "Buscá un video o pegá su link...",
       copiedOne: (s) => `Copiaste un link de ${s}`,
       copiedMany: (n) => `Copiaste ${n} links`,
@@ -167,6 +167,7 @@
       noSpeech: "En este video nadie habla.",
       subsFrom: { autor: "Subtítulos del autor", adentro: "Subtítulos del archivo", archivo: "Tu archivo de subtítulos", internet: "Subtítulos de internet, a tiempo", escuchado: "Escritos escuchando el video" },
       fromPc: "Video de tu PC",
+      seeOriginal: "Ver el original en {x} ↗",
       copying: (p) => `Tu PC está adaptando este video para el celular: ${p} %`,
       copyNoRoom: "No queda lugar en el disco de tu PC para preparar este video.",
       copyFailed: "No pude mostrar este video.",
@@ -197,7 +198,7 @@
       pillYtReady: "● YouTube ready",
       pillPhoneOnly: "● Phone",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Search for it or paste its link, and watch it with Chinese, pinyin and English subtitles.",
+      heroDesc: "Search for videos spoken in Chinese or paste a link, and watch them with Chinese, pinyin and English subtitles.",
       urlPlaceholder: "Search for a video or paste its link...",
       copiedOne: (s) => `You copied a link from ${s}`,
       copiedMany: (n) => `You copied ${n} links`,
@@ -351,6 +352,7 @@
       noSpeech: "Nobody speaks in this video.",
       subsFrom: { autor: "Author's subtitles", adentro: "Subtitles from the file", archivo: "Your subtitle file", internet: "Internet subtitles, on time", escuchado: "Written by listening to the video" },
       fromPc: "Video from your PC",
+      seeOriginal: "See the original on {x} ↗",
       copying: (p) => `Your PC is adapting this video for your phone: ${p}%`,
       copyNoRoom: "There isn't enough disk space on your PC to prepare this video.",
       copyFailed: "I couldn't play this video.",
@@ -503,6 +505,7 @@
   // Los de Bilibili y los de tu carpeta no estan en YouTube (una PC con una version anterior no manda "url")
   const pageUrl = (v) => (v.url === undefined ? `https://www.youtube.com/watch?v=${v.id}` : v.url);
   const onYouTube = (v) => /youtube\.com/.test(pageUrl(v));
+  const siteOf = (v) => (window.ZimuEnlaces.reconocer(pageUrl(v) || "") || {}).nombre || ""; // de dónde viene: YouTube, Bilibili…
 
   function parseYouTubeId(raw) {
     const s = String(raw || "").trim();
@@ -709,6 +712,7 @@
         existing.anki_estado = pv.anki_estado || "";
         if (!existing.titulo || existing.titulo === pv.id) existing.titulo = pv.titulo || pv.id;
         if (!existing.canal && pv.canal) existing.canal = pv.canal;
+        if (existing.url === undefined) existing.url = pv.url; // los guardados con una versión de antes no dicen de dónde son
         if (!existing.duracion && pv.duracion) existing.duracion = Number(pv.duracion || 0);
         if (!existing.tamano && pv.tamano) existing.tamano = Number(pv.tamano || 0);
         if (pv.has_subs) existing.has_subs = true;
@@ -804,7 +808,7 @@
       if (state.filter === "offline" && !v.has_mp4) return false;
       if (state.filter === "pc" && !v.on_pc) return false;
       if (q) {
-        const hay = `${v.titulo} ${channelOf(v)} ${subsFrom(v)}`.toLowerCase();
+        const hay = `${v.titulo} ${siteOf(v)} ${channelOf(v)} ${subsFrom(v)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -859,7 +863,7 @@
           </div>
           <div class="video-card-body">
             <div class="video-card-title" data-open-video="${escapeHtml(v.id)}">${escapeHtml(v.titulo)}</div>
-            <div class="video-card-meta">${escapeHtml(metaParts.join(" · ") || t("preparing"))}</div>
+            <div class="video-card-meta">${siteOf(v) ? `<b>${escapeHtml(siteOf(v))}</b> · ` : ""}${escapeHtml(metaParts.join(" · ") || t("preparing"))}</div>
             ${v.error ? `<div class="video-card-err">${escapeHtml(v.error)}</div>` : ""}
             <div class="video-card-actions">
               <button type="button" class="btn btn-primary btn-sm" data-open-video="${escapeHtml(v.id)}" ${canWatch(v) ? "" : "disabled"}>${escapeHtml(t("watchBtn"))}</button>
@@ -1031,15 +1035,15 @@
     idioma: () => state.uiLang,
     sitios: () => (linkedPc() ? window.ZimuBuscador.SITIOS : ["youtube"]),
     aviso: () => (linkedPc() ? "" : t("searchNoPc")),
-    async pedir(sitio, q, pagina) {
+    async pedir(sitio, q, pagina, todos) {
       if (linkedPc()) {
         try {
-          return await nativeCall("searchOnPc", sitio, q, pagina, state.uiLang);
+          return await nativeCall("searchOnPc", sitio, q, pagina, state.uiLang, todos);
         } catch (err) {
           if (sitio !== "youtube" || pagina > 1) throw err;
         }
       }
-      return foundOnYouTube(await nativeCall("searchYouTube", q, state.uiLang));
+      return searchAlone(q, todos);
     },
     async agregar(v) {
       if (!linkedPc()) { // lo prepara el celular, y lo abre
@@ -1066,6 +1070,18 @@
   });
 
   const canOpen = (v) => Boolean(v && (v.has_subs || v.has_mp4 || (v.on_pc && v.pc_ready)));
+
+  // Lo que parece hablado en chino: el título en chino, o de los que son para aprender. La PC mira más cosas (hablado, en buscador.py)
+  const HAN = /[\u3400-\u9fff]/g, OTHER = /[\u3041-\u306d\u306f-\u3096\u30a1-\u30fa\uac00-\ud7a3]/;
+  const LESSON = /\b(?:hsk|mandarin)\b|\b(?:slow|learn|learning|study|spoken|beginner|intermediate|in) chinese\b|\bchinese (?:listening|story|stories|podcast|lessons?|vlog|conversations?)\b/i;
+  const inChinese = (v) => !OTHER.test(v.titulo + v.canal) && ((v.titulo.match(HAN) || []).length > 1 || LESSON.test(`${v.titulo} ${v.canal}`));
+
+  /** Sin la PC: el celular pasa al chino lo que se escribió y le pregunta a YouTube. */
+  async function searchAlone(q, todos) {
+    const zh = todos || q.match(HAN) ? "" : await nativeCall("toChinese", q, state.uiLang).catch(() => "");
+    const d = foundOnYouTube(await nativeCall("searchYouTube", zh || q, todos ? state.uiLang : "zh-CN"));
+    return { ...d, buscado: zh, videos: todos ? d.videos : d.videos.filter(inChinese) };
+  }
 
   /** Lo que contesta YouTube, como lo manda la PC (buscador.py). */
   function foundOnYouTube(d) {
@@ -1469,6 +1485,7 @@
     $("lookupPanel").style.display = "none";
     $("playerTitle").textContent = t("loadingVideo");
     $("playerSubtitleMeta").textContent = "";
+    $("playerSource").hidden = true;
     $("vocabTabCount").textContent = "";
     setSideTab(initialTab);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -1492,6 +1509,7 @@
           id: vid,
           titulo: localRec.summary.titulo || vid,
           canal: localRec.summary.canal || "",
+          url: item.url,
           duracion: localRec.summary.duracion || 0,
           tamano: localRec.summary.tamano || 0,
           origen_chino: t("badgeOffline"),
@@ -1529,6 +1547,7 @@
           id: vid,
           titulo: localRec.summary.titulo || vid,
           canal: localRec.summary.canal || "",
+          url: item.url,
           duracion: localRec.summary.duracion || 0,
           tamano: 0,
           origen_chino: localRec.summary.origen_chino || "YouTube",
@@ -1583,6 +1602,14 @@
     }, ms);
   }
 
+  /** El link a la página de donde salió. Los archivos propios no tienen. */
+  function showSource(v) {
+    const link = $("playerSource").querySelector("a"), site = siteOf(v);
+    $("playerSource").hidden = !site;
+    link.href = site ? pageUrl(v) : "#";
+    link.textContent = site ? t("seeOriginal").replace("{x}", site) : "";
+  }
+
   async function applyLoadedVideo(info) {
     const v = info.video;
     state.playback = {
@@ -1596,6 +1623,7 @@
     $("playerTitle").textContent = v.titulo;
     const meta = [channelOf(v), fmtDur(v.duracion), subsFrom(v), fmtSize(v.tamano)].filter(Boolean);
     $("playerSubtitleMeta").textContent = meta.join(" · ");
+    showSource(v);
 
     $("playerView").classList.toggle("otro-idioma", isForeign());
     $("playerView").classList.toggle("sin-original", isForeign() && !state.playback.cues.some((c) => c.zh && c.zh !== cueTranslation(c)));
@@ -2507,6 +2535,12 @@
       }
     });
     $("fallbackSendPcBtn").addEventListener("click", () => $("playerSendPcBtn").click());
+    $("playerSource").addEventListener("click", (e) => {
+      e.preventDefault();
+      $("videoEl").pause();
+      try { state.ytPlayer && state.ytPlayer.pauseVideo(); } catch {}
+      window.ZimuAndroid.openExternalUrl($("playerSource").querySelector("a").href);
+    });
     $("fallbackOpenYtBtn").addEventListener("click", () => {
       if (state.activeVideoId && window.ZimuAndroid) {
         window.ZimuAndroid.openExternalUrl(`https://www.youtube.com/watch?v=${state.activeVideoId}`);

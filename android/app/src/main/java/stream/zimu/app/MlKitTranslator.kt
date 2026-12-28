@@ -19,16 +19,17 @@ class MlKitTranslator {
 
     private val clients = ConcurrentHashMap<String, Translator>()
 
-    private fun getClient(targetLang: String): Translator {
-        val key = if (targetLang.lowercase() == "en") "en" else "es"
-        return clients.getOrPut(key) {
-            val target = if (key == "en") TranslateLanguage.ENGLISH else TranslateLanguage.SPANISH
-            val opts = TranslatorOptions.Builder()
-                .setSourceLanguage(TranslateLanguage.CHINESE)
-                .setTargetLanguage(target)
-                .build()
-            Translation.getClient(opts)
-        }
+    private fun getClient(from: String, to: String): Translator = clients.getOrPut("$from-$to") {
+        Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build())
+    }
+
+    private fun language(code: String) = if (code.lowercase() == "en") TranslateLanguage.ENGLISH else TranslateLanguage.SPANISH
+
+    /** Lo que se escribe en el buscador, en chino. Son los mismos paquetes que usan los subtitulos: si faltan, los baja. */
+    suspend fun toChinese(text: String, lang: String): String {
+        val translator = getClient(language(lang), TranslateLanguage.CHINESE)
+        translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).awaitTask()
+        return translator.translate(text).awaitTask()
     }
 
     suspend fun translateLines(
@@ -37,7 +38,7 @@ class MlKitTranslator {
         onStatus: ((String, Int) -> Unit)? = null
     ): List<String> {
         if (lines.isEmpty()) return emptyList()
-        val translator = getClient(targetLang)
+        val translator = getClient(TranslateLanguage.CHINESE, language(targetLang))
 
         // Descargar modelo local si todavia no esta en el dispositivo (permite Wi-Fi y datos moviles)
         onStatus?.invoke("model", 5)

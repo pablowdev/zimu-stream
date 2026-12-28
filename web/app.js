@@ -12,7 +12,7 @@
       dlAddonOnlyShort: "● Básico",
       dlAddonOnlyTitle: "Las descargas en alta calidad están apagadas. Se prenden en Configuración > Videos, en Zimu Stream de tu PC.",
       heroTitle: "¿Qué querés mirar?",
-      heroDesc: "Buscalo o pegá su link, y miralo con subtítulos en chino, pinyin y español.",
+      heroDesc: "Buscá videos hablados en chino o pegá un link, y miralos con subtítulos en chino, pinyin y español.",
       addLocal: "📁 Agregar un video de esta PC",
       urlPlaceholder: "Buscá un video o pegá su link...",
       sitesSummary: (a, n) => `Sirven ${a} y ${n} sitios más`,
@@ -114,6 +114,7 @@
       noSpeech: "En este video nadie habla.",
       subsFrom: { autor: "Subtítulos del autor", adentro: "Subtítulos del archivo", archivo: "Tu archivo de subtítulos", internet: "Subtítulos de internet, a tiempo", escuchado: "Escritos escuchando el video" },
       fromPc: "Video de tu PC",
+      seeOriginal: "Ver el original en {x} ↗",
       copying: (p) => `Este video no se puede ver acá tal como está. Le preparo una copia: ${p} %`,
       copyNoRoom: "No queda lugar en el disco de tu PC para preparar este video.",
       copyFailed: "No pude mostrar este video.",
@@ -178,7 +179,7 @@
       dlAddonOnlyShort: "● Basic",
       dlAddonOnlyTitle: "High quality downloads are off. Turn them on in Settings > Videos, in Zimu Stream on your PC.",
       heroTitle: "What do you want to watch?",
-      heroDesc: "Search for it or paste its link, and watch it with Chinese, pinyin and English subtitles.",
+      heroDesc: "Search for videos spoken in Chinese or paste a link, and watch them with Chinese, pinyin and English subtitles.",
       addLocal: "📁 Add a video from this PC",
       urlPlaceholder: "Search for a video or paste its link...",
       sitesSummary: (a, n) => `Works with ${a} and ${n} more sites`,
@@ -280,6 +281,7 @@
       noSpeech: "Nobody speaks in this video.",
       subsFrom: { autor: "Author's subtitles", adentro: "Subtitles from the file", archivo: "Your subtitle file", internet: "Internet subtitles, on time", escuchado: "Written by listening to the video" },
       fromPc: "Video from your PC",
+      seeOriginal: "See the original on {x} ↗",
       copying: (p) => `This video can't play here as it is. Making a copy that can: ${p}%`,
       copyNoRoom: "There isn't enough disk space on your PC to prepare this video.",
       copyFailed: "I couldn't play this video.",
@@ -406,6 +408,7 @@
   }
 
   const channelOf = (v) => (v.canal === "Video de tu PC" ? t("fromPc") : v.canal);
+  const siteOf = (v) => (window.ZimuEnlaces.reconocer(v.url || "") || {}).nombre || ""; // de dónde viene: YouTube, Bilibili…
   const subsFrom = (v) => (v.subs_de === undefined ? v.origen_chino : t("subsFrom")[v.subs_de]) || "";
 
   let toastTimer = null;
@@ -585,7 +588,7 @@
   const finder = window.ZimuBuscador.crear({
     lugar: $("foundBox"),
     idioma: () => state.uiLang,
-    pedir: (sitio, q, pagina) => apiGet(`/api/web/buscar?${new URLSearchParams({ sitio, q, pagina, lang: state.uiLang })}`),
+    pedir: (sitio, q, pagina, todos) => apiGet(`/api/web/buscar?${new URLSearchParams({ sitio, q, pagina, lang: state.uiLang, idiomas: todos ? "todos" : "" })}`),
     async agregar(v) {
       try {
         const res = await apiPost("/api/web/add", { url: v.url, quality: $("qualitySelect").value, idioma: state.uiLang });
@@ -712,6 +715,7 @@
         has_video: off.has_video,
         has_subs: off.has_subs,
         thumb_url: off.thumb_data_url || "/youtube/icono-192.png?v=2",
+        url: off.url,
         origen_chino: t("savedOfflineBadge"),
         saved_offline: true,
         local_only: true,
@@ -867,7 +871,7 @@
       if (state.filterStatus === "offline" && !v.saved_offline) return false;
       if (state.filterStatus === "working" && v.estado === "listo") return false;
       if (q) {
-        const hay = `${v.titulo} ${channelOf(v)} ${subsFrom(v)}`.toLowerCase();
+        const hay = `${v.titulo} ${siteOf(v)} ${channelOf(v)} ${subsFrom(v)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -910,7 +914,7 @@
           </div>
           <div class="video-card-body">
             <div class="video-card-title" data-open-video="${escapeHtml(v.id)}">${escapeHtml(v.titulo)}</div>
-            <div class="video-card-meta">${escapeHtml(metaParts.join(" · ") || t("preparing"))}</div>
+            <div class="video-card-meta">${siteOf(v) ? `<b>${escapeHtml(siteOf(v))}</b> · ` : ""}${escapeHtml(metaParts.join(" · ") || t("preparing"))}</div>
             ${v.error ? `<div class="video-card-err">${escapeHtml(v.error)}</div>` : ""}
             ${v.mejorable && state.serverOnline ? `<div class="video-card-low"><span class="pill pill-amber">${v.calidad}p</span><button type="button" class="btn btn-subtle btn-sm" data-improve="${escapeHtml(v.id)}" title="${escapeHtml(t("improveTip").replace("{q}", v.calidad))}">${escapeHtml(t("improveBtn"))}</button></div>` : ""}
             <div class="video-card-actions">
@@ -950,6 +954,7 @@
     $("lookupPanel").style.display = "none";
     $("playerTitle").textContent = t("loadingVideo");
     $("playerSubtitleMeta").textContent = "";
+    $("playerSource").hidden = true;
     $("transcriptList").innerHTML = `<div class="muted small" style="padding:14px;">${escapeHtml(t("loadingTranscript"))}</div>`;
     $("vocabListPane").innerHTML = `<div class="muted small" style="padding:14px;">${escapeHtml(t("loadingVocab"))}</div>`;
     $("vocabTabCount").textContent = "";
@@ -1035,12 +1040,21 @@
     }
   }
 
+  /** El link a la página de donde salió. Los archivos propios no tienen. */
+  function showSource(v) {
+    const link = $("playerSource").querySelector("a"), site = siteOf(v);
+    $("playerSource").hidden = !site;
+    link.href = site ? v.url : "#";
+    link.textContent = site ? t("seeOriginal").replace("{x}", site) : "";
+  }
+
   function applyPlaybackRecord(data) {
     state.playback = data;
     const v = data.video;
     $("playerTitle").textContent = v.titulo;
     const meta = [channelOf(v), fmtDur(v.duracion), subsFrom(v), fmtSize(v.tamano)].filter(Boolean);
     $("playerSubtitleMeta").textContent = meta.join(" · ");
+    showSource(v);
     updateAnkiBtnLabel(v);
     $("playerView").classList.toggle("otro-idioma", isForeign());
     $("playerView").classList.toggle("sin-original", isForeign() && !data.cues.some((c) => c.zh && c.zh !== cueTranslation(c)));
@@ -1120,6 +1134,7 @@
         id: rec.id,
         titulo: rec.titulo,
         canal: rec.canal || "",
+        url: rec.url,
         duracion: rec.duracion || 0,
         tamano: rec.tamano || (rec.video_blob ? rec.video_blob.size : 0),
         estado: "listo",
@@ -2038,6 +2053,7 @@
     });
 
     $("transcriptSearch").addEventListener("input", renderTranscript);
+    $("playerSource").addEventListener("click", () => $("videoEl").pause()); // se abre en otro lado
     $("transcriptList").addEventListener("click", (e) => {
       const look = e.target.closest("[data-lookup-cue]");
       if (look) {
