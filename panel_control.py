@@ -69,6 +69,7 @@ UPDATE_FIRST_S = 60  # la primera busqueda de versiones nuevas espera a que term
 UPDATE_EVERY_S = 15 * 60
 UPDATE_RETRY_S = 5 * 60  # si no se pudo buscar: sin internet, por ejemplo
 UPDATE_IDLE_S = 5 * 60  # con la ventana abierta, cuanto tiene que llevar la PC sin tocar para actualizar
+ADDON_RETRY_MAX_S = 1800
 FIXED_MAX_FAILURES = 3  # avisos fallidos a la direccion fija antes de ofrecer la del tunel, que cambia
 WEB_RETRY_MS = 1500  # si la interfaz no carga: el servidor todavia esta arrancando
 WEB_READY_MS = 8000  # lo que se espera a que la pagina diga que se armo entera
@@ -475,8 +476,11 @@ class ZimuPanel:
             self.renamed = instalado.catch_up(HERE, self.app_version)
         self.fixed_url: str = str(conf.get("direccion_fija") or "").rstrip("/")
         self.fixed_key: str = str(conf.get("clave_direccion_fija") or "")
+        # Sin una propia, el addon de Stremio usa la de todos (nube/todos). Se anota recien cuando anda: hasta entonces se ofrece la del tunel
+        self.addon_url: str = str(conf.get("direccion_addon") or "")
         self.fixed_target: str | None = None  # el tunel al que lleva ahora la direccion fija
         self._fixed_failures: int = 0
+        self._fixed_next: float = 0.0
         self.keep_awake = tray_helper.KeepAwakeController()
         self.keep_awake.set_enabled(bool(conf.get("mantener_despierta", False)))
 
@@ -1006,13 +1010,13 @@ class ZimuPanel:
             self._start_downloader()
 
     def _keys(self) -> dict:
-        """{"token": la del celular, "tele": la de Stremio}, del servidor que esta atendiendo."""
+        """{"token": la del celular, "tele": la de Stremio, "addon": su direccion fija}, del servidor que esta atendiendo."""
         data = probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/api/web/local/pairing-token", timeout=1.2)
         if data and data.get("token"):
             return data
         try:
             seg = web_app.ensure_auto_pairing_security(str(DATOS), active=True)
-            return {"token": web_app.ensure_stremio_token(str(DATOS)), "tele": seg["clave_tele"]}
+            return {"token": web_app.ensure_stremio_token(str(DATOS)), "tele": seg["clave_tele"], "addon": web_app.ensure_addon_address(str(DATOS))}
         except (OSError, ValueError):  # config.json ilegible: no pisarla ni frenar el panel
             return {}
 
@@ -1124,13 +1128,24 @@ class ZimuPanel:
             self.root.after(0, self._refresh)
 
     def _announce_fixed(self, url: str) -> None:
-        """Hace que la direccion fija lleve a este tunel. Si el aviso no llega, _check_tunnel lo repite."""
-        if not (self.fixed_url and self.fixed_key) or self.fixed_target == url:
+        """Hace que la direccion fija lleve a este tunel. Si el aviso no llega, _check_tunnel lo repite. La de todos es un servicio
+        compartido: se le insiste cada vez menos."""
+        if self.fixed_target == url or time.monotonic() < self._fixed_next:
             return
-        if announce_tunnel(self.fixed_url, self.fixed_key, url):
-            self.fixed_target, self._fixed_failures = url, 0
+        addon = {} if self.fixed_url else self._keys().get("addon") or {}
+        base, key = (self.fixed_url, self.fixed_key) if self.fixed_url else (addon.get("direccion"), addon.get("secreto"))
+        if not (base and key):
+            return
+        if announce_tunnel(base, key, url):
+            self.fixed_target, self._fixed_failures, self._fixed_next = url, 0, 0.0
+            if addon and self.addon_url != base:
+                self.addon_url = base
+                with contextlib.suppress(OSError, ValueError):
+                    web_app.save_settings(str(DATOS), {"direccion_addon": base})
         else:
             self._fixed_failures += 1
+            if addon:
+                self._fixed_next = time.monotonic() + min(ADDON_RETRY_MAX_S, TUNNEL_CHECK_S * 2 ** self._fixed_failures)
 
     def _on_tunnel_exit(self) -> None:
         if self.tunnel_proc and self.tunnel_proc.poll() is not None:
@@ -1194,7 +1209,7 @@ class ZimuPanel:
         base, phone = self._phone()
         keys = self._keys() if base else {}
         self.phone_link = f"{base}/pair?k={urllib.parse.quote(keys['token'], safe='')}" if keys.get("token") else ""
-        link, kind = stremio_link(self.fixed_url, self.tunnel_url, keys.get("tele") or "")
+        link, kind = stremio_link(self.fixed_url or self.addon_url, self.tunnel_url, keys.get("tele") or "")
         mine = bool(self.dl_proc and self.dl_proc.poll() is None)
         return {
             "version": self.app_version,

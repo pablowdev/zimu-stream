@@ -69,9 +69,9 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
-LANG = "zho"  # codigo ISO real: la tele lo muestra dentro del grupo "Chino / 中文"
+LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 
 ZH_CODES = {"zho", "chi", "zh", "zht", "zhs", "ze", "zh-cn", "zh-tw", "cmn"}
 ES_CODES = {"spa", "spn", "spl", "ea", "es", "esp", "es-es", "es-mx", "es-419", "es-la"}
@@ -1079,24 +1079,49 @@ def prepare(kind, vid, i, priority):
 
 
 def prewarm(kind, vid):
-    """Prepara el subtitulo apenas se abre el video, y despues el del episodio siguiente."""
+    """Prepara el subtitulo chino apenas se abre el video, y despues el del episodio siguiente. Vuelve enseguida: la lista no espera."""
     if time.time() - _prewarmed.get((kind, vid), 0) < 600:
         return
     _prewarmed[(kind, vid)] = time.time()
 
     def run():
         try:
-            prepare(kind, vid, best_index(kind, vid), 0)
-            m = re.fullmatch(r"(tt\d+):(\d+):(\d+)", vid)
-            if kind == "series" and m:
-                nxt = f"{m[1]}:{m[2]}:{int(m[3]) + 1}"
-                i = best_index(kind, nxt)
-                if i is not None:
-                    prepare(kind, nxt, i, 1)
+            m = re.fullmatch(r"(tt\d+):(\d+):(\d+)", vid) if kind == "series" else None
+            for n, v in enumerate([vid] + ([f"{m[1]}:{m[2]}:{int(m[3]) + 1}"] if m else [])):
+                i = best_index(kind, v)
+                if i is None:
+                    return
+                prepare(kind, v, i, n)
         except Exception as e:
             log("preparacion fallo:", repr(e))
 
     threading.Thread(target=run, daemon=True).start()
+
+
+_zh_threads, _zh_jobs = ThreadPoolExecutor(3), {}
+
+
+def chinese_for_tv(kind, vid, translated):
+    """El subtitulo chino de una pelicula, para entregar antes de que la tele se canse: (numero, datos) o (None, que cartel mostrar)."""
+    def run():
+        i = best_index(kind, vid)
+        return i, None if i is None else prepare(kind, vid, i, 0) if translated else get_data(kind, vid, i)
+
+    key = (kind, vid, translated and idioma())
+    f = _zh_jobs.get(key)
+    if f is None:
+        f = _zh_jobs[key] = _zh_threads.submit(run)
+    try:
+        i, d = f.result(arreglo.ESPERA)
+        return (i, d) if d else (None, "sin_chino")
+    except TimeoutError:
+        return None, "preparando"
+    except Exception as e:  # OpenSubtitles no contesta, o pidio parar un rato
+        log(f"no pude con el chino de {vid}:", repr(e)[:200])
+        return None, "nada_ocupado"
+    finally:
+        if f.done():
+            _zh_jobs.pop(key, None)
 
 
 # ---------------------------------------------------------------- traduccion con IA
@@ -1231,7 +1256,7 @@ def ia_traducir(kind, vid, i, lang):
         with _ia_lock:
             mine = _ia_asked.get(job, (5, 0))[0]
             urgent = _gpu_use["apuro"] or any(p[0] < mine for p in _ia_asked.values())
-        if urgent or not ia_activa() or idioma() != chosen:  # si acaban de elegir el otro idioma, ese va primero
+        if urgent or not ia_activa() or (idioma() != chosen and kind != "arreglo"):  # si acaban de elegir el otro idioma, ese va primero
             cut.append(1)
         return not cut
 
@@ -3020,6 +3045,9 @@ class H(BaseHTTPRequestHandler):
         prefix = getattr(self, "_token_prefix", "")
         if PUBLIC_URL and not web_app.is_cloudflare_request(self):
             return PUBLIC_URL + prefix
+        por = self.headers.get("X-Forwarded-Prefix") or ""  # addon.zimu.stream/<id>: la de esta PC entre todas (nube/todos)
+        if re.fullmatch(r"/[0-9a-f]{20}", por):
+            prefix = por + prefix
         host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host", f"127.0.0.1:{PORT}")
         proto = self.headers.get("X-Forwarded-Proto") or ("http" if host.startswith(("127.", "localhost")) else "https")
         return f"{proto}://{host}{prefix}"
@@ -3156,6 +3184,8 @@ class H(BaseHTTPRequestHandler):
                 streams.append({"url": f"{self.base()}/youtube/video/{vid}{ext}", "name": "PC",
                                 "title": "Desde tu PC" + (f" · {e['calidad']}p" if e.get("calidad") else ""),
                                 "behaviorHints": {"bingeGroup": "youtube-chino"}})
+                if not self.headers.get("Origin"):  # en la tele, solo los que van con el video tienen nombre propio
+                    streams[-1]["subtitles"] = web_app.stremio_own(sys.modules[__name__], self.base(), YT_PREFIX + vid, True)
             else:
                 _yt_wake.set()
             if en_youtube(e):
@@ -3230,19 +3260,23 @@ class H(BaseHTTPRequestHandler):
                         "lang": LANG,
                     })
                 return self.send(200, json.dumps({"subtitles": subs, "cacheMaxAge": 600}, ensure_ascii=False))
-            m = re.fullmatch(r"/srt/(movie|series)/([^/]+)/(\d+)\.srt", rest)
+            m = re.fullmatch(r"/srt/(movie|series)/([^/]+)/(\d+|auto)\.srt", rest)
             if m:
-                kind, vid, i, lang = m.group(1), urllib.parse.unquote(m.group(2)), int(m.group(3)), idioma()
-                d = prepare(kind, vid, i, 0) if mode["es"] else get_data(kind, vid, i)
-                if not d:
-                    return self.send(404, "no hay subtitulos en chino", "text/plain; charset=utf-8")
+                kind, vid, lang, srt = m.group(1), urllib.parse.unquote(m.group(2)), idioma(), "application/x-subrip; charset=utf-8"
+                if m.group(3) == "auto":  # en la lista no se dice cual: para averiguarlo habria que hacerla esperar
+                    i, d = chinese_for_tv(kind, vid, mode["es"])
+                    if i is None:
+                        return self.send(200, arreglo.solo_cartel(arreglo.AVISOS[lang][d], fmt_time), srt)
+                else:
+                    i = int(m.group(3))
+                    d = prepare(kind, vid, i, 0) if mode["es"] else get_data(kind, vid, i)
+                    if not d:
+                        return self.send(404, "no hay subtitulos en chino", "text/plain; charset=utf-8")
                 if "idioma" not in d and not DE_PRUEBA.search(self.headers.get("User-Agent") or ""):
                     anki_enqueue(kind, vid, i)
-                clave = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("a") or [""])[0]
-                if clave:  # si se pudo escuchar el video, el chino tambien va a tiempo
-                    arreglos.eligio_chino(clave, web_app.de_donde_mira(self))
-                    d = arreglos.acomodar_chino(clave, i, d)
-                return self.send(200, render(d, mode, lang, ia_notice(d, lang) if mode["es"] else ""), "application/x-subrip; charset=utf-8")
+                if m.group(3) == "auto":  # si se pudo escuchar el video, el chino tambien va a tiempo
+                    d = arreglos.chino(kind, vid, *web_app.stremio_file(self.path), web_app.de_donde_mira(self), i, d)
+                return self.send(200, render(d, mode, lang, ia_notice(d, lang) if mode["es"] else ""), srt)
             self.send(404, '{"error":"not found"}')
         except ConnectionError:
             pass  # la tele cerro la conexion antes de recibir la respuesta

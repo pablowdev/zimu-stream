@@ -26,6 +26,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
+import idiomas
+
 GB = 1024 ** 3
 # El programa que hace andar los modelos (llama.cpp, licencia MIT). Usa cualquier placa de video por Vulkan, o el procesador.
 MOTOR = {
@@ -53,7 +55,8 @@ MODELOS = {
         "placa": 0, "memoria": 7,
     },
 }
-IDIOMAS = {"es": "拉丁美洲西班牙语（口语；不要用西班牙本土的说法，如 vale、tío、guay、vosotros）", "en": "英语（口语）"}
+IDIOMAS = {i["codigo"]: i["chino"] for i in idiomas.TODOS}
+CON_HAN = ("zh-cn", "ja")  # los que se escriben con caracteres chinos
 TANDA = 15  # renglones por pedido: con mas se pierde alguno, con menos falta contexto
 TRAMO = 4  # tandas seguidas que hace cada uno de los que traducen a la vez
 ANTES = 6  # renglones ya traducidos que se le muestran, para que siga con los mismos nombres y tiempos verbales
@@ -340,7 +343,7 @@ class Traductor:
         r = separar(self._pedir(armar(filas, destino, titulo, antes, nombres), 60 + sum(12 + 4 * len(z) for z, _ in filas)), len(filas))
         if len(filas) > 1 and not r[-1]:  # contesto uno menos: junto dos ("Not" / "yet.") y los que siguen tienen la frase del de al lado
             return [""] * len(filas)
-        return [revisar(z, t) for (z, _), t in zip(filas, r)]
+        return [revisar(z, t, destino) for (z, _), t in zip(filas, r)]
 
     def traducir(self, textos, destino, titulo="", ingles=None, cuales=None, ya=None, hecho=lambda i, t: None, seguir=lambda: True, nombres=()):
         """Traduce los renglones `cuales` (todos si no se dice) y avisa cada uno con hecho(posicion, traduccion), desde el principio
@@ -430,7 +433,7 @@ COMILLAS = re.compile(r'^["“«](.*)["”»][.,]?$')
 RAYA = re.compile(r"^[-–—]\s*")
 
 
-def revisar(original, texto):
+def revisar(original, texto, destino="es"):
     """Arregla detalles y descarta lo que no es una traduccion."""
     t = re.sub(r"\s+", " ", texto).strip()
     if not RAYA.match(original):  # cuando alguien cuenta lo que dijo otro, agrega rayas y comillas que en el original no estan
@@ -439,7 +442,7 @@ def revisar(original, texto):
     if m and not re.search(r"[“”\"「」『』《》]", original) and '"' not in m[1]:
         t = m[1].strip()
     t = re.sub(r"([!?…])\.$", r"\1", t)
-    if HAN.search(t) or len(t) > 40 + 9 * len(original) or re.search(r"</?\w+>|\[\d+\]", t):
+    if (HAN.search(t) and destino not in CON_HAN) or len(t) > 40 + 9 * len(original) or re.search(r"</?\w+>|\[\d+\]", t):
         return ""
     return t
 

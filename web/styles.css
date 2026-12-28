@@ -1098,6 +1098,8 @@ html:not(.en-pc) .solo-pc, html.en-pc .no-pc { display: none !important; }
 .settings-nav button:hover { background: var(--surface); color: var(--text); }
 .settings-nav button.active { background: var(--surface-3); color: var(--text); }
 .settings-body h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.settings-body h4 { margin: 18px 0 8px; font-size: 0.95rem; }
+.settings-body .steps + .btn { margin: 12px 0 6px; }
 .settings-body p { margin: 4px 0 0; }
 .settings-body .btn-block { margin-top: 10px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 14px 0; border-top: 1px solid var(--border); }

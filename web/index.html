@@ -7,7 +7,7 @@
   <title>Zimu Stream</title>
   <link rel="manifest" href="/youtube/app.webmanifest">
   <link rel="icon" href="/youtube/icono-192.png?v=2" type="image/png">
-  <link rel="stylesheet" href="/app/styles.css?v=29">
+  <link rel="stylesheet" href="/app/styles.css?v=31">
 </head>
 <body>
   <!-- ==================== PANTALLA DE ACCESO CON CLAVE ==================== -->
@@ -389,14 +389,13 @@
 
           <div class="settings-page" data-page="stremio">
             <div class="card">
-              <h3 data-i18n="stremioTitle">Los subtítulos de Zimu Stream, también en Stremio</h3>
-              <p class="small" data-i18n="stremioHow">Abrí Stremio con tu cuenta (la misma de tu tele) y tocá el botón. Es un solo addon: trae los subtítulos a tiempo para películas y series, las cuatro opciones de chino y tu fila de videos.</p>
+              <h3 data-i18n="stremioTitle">En Stremio, elegí Zimu Stream y olvidate de buscar subtítulos</h3>
+              <p class="small" data-i18n="stremioHow">En cualquier película o serie vas a tener uno en tu idioma y a tiempo con el video. Abrí Stremio con tu cuenta (la misma de tu tele) y tocá el botón. Es un solo addon y se instala una sola vez.</p>
               <div class="stremio-pills">
-                <span class="stremio-pill" id="tvPillAll">中文 + Pinyin + Español</span>
-                <span class="stremio-pill">中文 + Pinyin</span>
-                <span class="stremio-pill" id="tvPillTrans">中文 + Español</span>
-                <span class="stremio-pill" data-i18n="tvPillOnly">中文 solo</span>
-                <span class="stremio-pill" id="tvPillOnTime">Español a tiempo</span>
+                <span class="stremio-pill" data-i18n="tvPillTime">⏱️ A tiempo con el video</span>
+                <span class="stremio-pill" data-i18n="tvPillLangs">🌍 42 idiomas</span>
+                <span class="stremio-pill" data-i18n="tvPillAi">✨ Traducidos con IA si no hay</span>
+                <span class="stremio-pill" data-i18n="tvPillZh">字 Chino con pinyin</span>
                 <span class="stremio-pill" data-i18n="tvPillRow">🎬 Tu fila «Zimu Stream»</span>
               </div>
               <div class="stremio-install">
@@ -407,14 +406,17 @@
                   <p class="tiny warn" id="stremioAddrNote" style="display:none;"></p>
                 </div>
               </div>
+              <p class="muted tiny" data-i18n="tvHadIt">¿Ya lo tenías? Tocá el mismo botón y después «Actualizar».</p>
+              <h4 data-i18n="tvFirstTitle">Para que se prenda solo</h4>
+              <p class="small" data-i18n="tvFirstHow">En los ajustes de Stremio de tu tele, poné tu idioma en «Idioma de subtítulos predeterminado».</p>
               <p class="muted tiny" id="tvOrderNote"></p>
             </div>
             <div class="card">
               <div class="row-between wrap">
-                <h3 data-i18n="onTimeTitle">Películas y series con el subtítulo a tiempo</h3>
+                <h3 data-i18n="onTimeTitle">Cómo queda a tiempo</h3>
                 <button type="button" class="btn btn-subtle btn-sm" id="rdBtn">Conectar RealDebrid</button>
               </div>
-              <p class="muted small" id="onTimeHelp"></p>
+              <p class="muted small" data-i18n="onTimeHow">Cuando elegís Zimu Stream, tu PC busca el subtítulo que va con tu versión del video, lo acomoda si está corrido y lo traduce si no hay en tu idioma. Si le falta un rato, un cartel te avisa y mientras tanto ves el mejor que haya.</p>
               <p class="small" id="rdStatus" role="status"></p>
               <a class="btn btn-primary btn-block" id="rdLink" href="#" target="_blank" rel="noopener" style="display:none;"></a>
             </div>
@@ -572,12 +574,12 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/offline.js?v=29"></script>
-  <script src="/app/enlaces.js?v=29"></script>
-  <script src="/app/buscador.js?v=29"></script>
-  <script src="/app/formatos.js?v=29"></script>
-  <script src="/app/vistos.js?v=29"></script>
-  <script src="/app/ajustes.js?v=29"></script>
-  <script src="/app/app.js?v=29"></script>
+  <script src="/app/offline.js?v=31"></script>
+  <script src="/app/enlaces.js?v=31"></script>
+  <script src="/app/buscador.js?v=31"></script>
+  <script src="/app/formatos.js?v=31"></script>
+  <script src="/app/vistos.js?v=31"></script>
+  <script src="/app/ajustes.js?v=31"></script>
+  <script src="/app/app.js?v=31"></script>
 </body>
 </html>

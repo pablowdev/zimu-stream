@@ -27,6 +27,7 @@ from http.cookies import SimpleCookie
 import requests
 
 import buscador
+import idiomas
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -75,6 +76,7 @@ TV_FILES = {  # la pantalla de la app de Android TV
 }
 # Lo unico que abre la clave de la tele: el addon y lo que el addon muestra. No deja ver la biblioteca ni cambiar nada.
 ADDON_PATHS_RE = re.compile(r"/stremio/.+|/(?:completo|pinyin|espanol|hanzi)/srt/.+|/youtube/(?:video|miniatura)/[^/]+|/youtube/icono-\d+\.png")
+ADDON_PUBLICO = "https://addon.zimu.stream"  # nube/todos/worker.js
 _claves_lock = threading.Lock()
 _login_fails = {}
 _login_lock = threading.Lock()
@@ -287,9 +289,10 @@ def ensure_auto_pairing_security(datos_dir, active=True):
         if not seg.get("secreto_sesion"):
             seg["secreto_sesion"] = secrets.token_hex(32)
             changed = True
-        for clave in ("token_stremio", "clave_tele"):  # la del QR y la que va en el enlace de Stremio
+        # La del QR y la que va en el enlace de Stremio. Esta, sin letras sueltas: Stremio adivina el formato de un subtítulo por su dirección
+        for clave, inventar in (("token_stremio", secrets.token_urlsafe), ("clave_tele", secrets.token_hex)):
             if not seg.get(clave):
-                seg[clave] = secrets.token_urlsafe(18)
+                seg[clave] = inventar(18)
                 changed = True
         if bool(seg.get("activa")) != bool(active):
             seg["activa"] = bool(active)
@@ -298,6 +301,20 @@ def ensure_auto_pairing_security(datos_dir, active=True):
             conf["seguridad"] = seg
             _write_config_file(datos_dir, conf)
         return seg
+
+
+def ensure_addon_address(datos_dir):
+    """La dirección del addon de esta PC, que no cambia aunque cambie el túnel (nube/todos), y el secreto con el que se avisa a dónde lleva.
+    El secreto se inventa una vez y la dirección sale de él: no hacen falta cuentas."""
+    with _claves_lock:
+        conf = _read_config_file(datos_dir)
+        seg = dict(conf.get("seguridad") or {})
+        if not re.fullmatch(r"[0-9a-f]{64}", str(seg.get("secreto_addon") or "")):
+            seg["secreto_addon"] = secrets.token_hex(32)
+            conf["seguridad"] = seg
+            _write_config_file(datos_dir, conf)
+    huella = hashlib.sha256(seg["secreto_addon"].encode("ascii")).hexdigest()
+    return {"direccion": f"{ADDON_PUBLICO}/{huella[:20]}", "secreto": seg["secreto_addon"]}
 
 
 def renew_access_keys(datos_dir):
@@ -615,40 +632,105 @@ def _anki_done_ids(srv):
     return set(done.keys()), set(pend.keys())
 
 
-# Stremio para Android (tele incluida) escribe el nombre del addon en todos los subtítulos y no mira `label`: dentro de un mismo
-# idioma los 4 modos dicen «Zimu Stream» y no se sabe cuál es cuál (v2.11.1, el usuario lo rechazó). El único texto propio de cada
-# uno es el «idioma»: si no conoce el código, lo muestra con la primera letra en mayúscula. Por eso va un código por modo, y los
-# 4 empiezan igual para salir seguidos: con nombres sueltos (v2.8.6) quedaban desparramados entre los demás idiomas.
-# Cada uno tiene que ser una sola palabra de 5 a 8 letras, sin tilde, ñ ni números: con espacios o guiones se vería mejor, pero
-# Stremio toma a todos esos códigos por el mismo idioma y deja uno solo.
-STREMIO_ANDROID_LANGS = {
-    "es": {"completo": "chinotri", "pinyin": "chinopin", "espanol": "chinoesp", "hanzi": "chino"},
-    "en": {"completo": "chinotri", "pinyin": "chinopin", "espanol": "chinoeng", "hanzi": "chino"},  # con la traduccion en ingles
+# El menú de subtítulos de Stremio para Android (tele incluida): a la izquierda los idiomas y, al tocar uno, sus subtítulos, con el nombre
+# del addon en todos y sin mirar `label`. Dentro de un idioma van en el orden de los addons de la cuenta los que contestaron antes de que
+# arranque el video, y después los demás a medida que llegan: por eso la lista es fija y sale en el acto, casi siempre desde Cloudflare
+# (nube/addon.js, que arma la misma: una prueba las compara). Lo que haya que averiguar se averigua cuando se elige uno.
+# Los cuatro modos de chino van juntos en un renglón propio. El usuario ya vio, y rechazó, un renglón para cada uno: con nombres sueltos
+# quedaban desparramados, y «Chinotri, Chinopin…» seguidos eran desprolijos y no se entendían. El código es un idioma inventado, con un
+# «alfabeto» de cuatro letras: Stremio lo muestra «Chino (Zimu)». Con guion entra uno solo: a los demás los toma por el mismo idioma.
+STREMIO_CHINESE = {"es": "chino-zimu", "en": "chinese-zimu"}
+STREMIO_MODES = {  # siempre en este orden, el más completo primero
+    "es": {"completo": "Chino + pinyin + español", "pinyin": "Chino + pinyin", "espanol": "Chino + español", "hanzi": "Solo chino"},
+    "en": {"completo": "Chinese + pinyin + English", "pinyin": "Chinese + pinyin", "espanol": "Chinese + English", "hanzi": "Chinese only"},
 }
-# Stremio para Android arranca con los subtítulos apagados y prende uno solo: el que recuerda de ese video o el primero que
-# coincida con el idioma de sus ajustes (de fábrica, inglés). Un addon no puede pedir que se prenda el suyo, así que en los
-# videos propios «Chinotri» va también con ese idioma. En películas y series no: ahí hay subtítulos en inglés de verdad.
+# Stremio para Android prende solo el primero que encuentra en el idioma de sus ajustes (de fábrica, inglés). En las películas es el de
+# Zimu Stream en ese idioma. En los videos propios no hay otro que el chino: por eso el más completo va también como inglés y como español.
 STREMIO_START_LANG = "eng"  # se cambia (o se saca, con "") en config.json -> "idioma_tele"
-STREMIO_ON_TIME = {"es": "Español a tiempo", "en": "English on time"}  # en Android dice "Zimu Stream", adentro de Español o English
+STREMIO_LANG = {"es": "spa", "en": "eng"}
+# Stremio para Android ordena las opciones de cada idioma por el NOMBRE del addon, y prende la primera al elegir ese idioma (o sola, si es el de
+# sus ajustes). El espacio de adelante no se ve, y pone a Zimu Stream antes que a cualquier otro sin tocar nada más.
+STREMIO_NAME = " Zimu Stream"
+STREMIO_FILM_RE = r"(movie|series)/(tt\d{4,12}(?::\d{1,4}:\d{1,5})?)"
+STREMIO_ON_TIME_RE = re.compile(rf"/stremio/a-tiempo/({'|'.join(idiomas.POR_CODIGO)})/{STREMIO_FILM_RE}/([0-9a-f]{{1,2000}})\.srt")
+
+
+def stremio_extra(extra):
+    """(nombre del archivo, tamaño) de lo que Stremio agrega al pedir los subtítulos: "filename=...&videoSize=...". """
+    e = urllib.parse.parse_qs(extra or "")
+    uno = lambda k: (e.get(k) or [""])[0]
+    return uno("filename")[:240], int(uno("videoSize")) if re.fullmatch(r"[0-9]{1,15}", uno("videoSize")) else 0
+
+
+def _unhex(x):
+    try:
+        return bytes.fromhex(x).decode("utf-8", "replace")
+    except ValueError:  # "0": no se sabe
+        return ""
+
+
+def stremio_file(path, name=None):
+    """Lo mismo, de la dirección de uno de los subtítulos de stremio_menu."""
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    size = (q.get("b") or ["0"])[0]
+    return _unhex(name or (q.get("f") or ["0"])[0]), int(size) if re.fullmatch(r"[0-9]{1,15}", size) else 0
+
+
+def stremio_menu(base, kind, vid, extra, android, lengua):
+    """Lo que el addon ofrece en cualquier película o serie."""
+    name, size = stremio_extra(extra)
+    # el nombre va en hexadecimal: Stremio adivina el formato por las letras de la dirección, y con "PGS" o "DVB" adentro no lo muestra
+    film, name, b = f"{kind}/{urllib.parse.quote(vid, safe='')}", name.encode("utf-8", "replace").hex() or "0", f"b={size}" if size else ""
+    return [
+        {"id": f"zimu-{i['codigo']}", "url": f"{base}/stremio/a-tiempo/{i['codigo']}/{film}/{name}.srt" + (f"?{b}" if b else ""),
+         "lang": i["stremio"], "label": "Zimu Stream"} for i in idiomas.TODOS
+    ] + [
+        {"id": f"zimu-{mode}", "url": f"{base}/{mode}/srt/{film}/auto.srt?f={name}" + (f"&{b}" if b else ""),
+         "lang": STREMIO_CHINESE[lengua] if android else "zho", "label": label} for mode, label in STREMIO_MODES[lengua].items()
+    ]
+
+
+def stremio_own(srv, base, vid, android):
+    """Los subtítulos de un video propio. En la tele van con el video: así muestra el `id` en vez del nombre del addon, y se sabe cuál es
+    cuál. También los ordena por él: de ahí los números. Stremio igual los pide aparte: como el `id` es el mismo, no salen dos veces."""
+    own, lengua = srv.read_json(srv.yt_data_path(vid[len(srv.YT_PREFIX):])) or {}, srv.idioma()
+    film, solo = f"movie/{urllib.parse.quote(vid)}/0.srt", " (se pone solo)" if lengua == "es" else " (turns on by itself)"
+    tele = srv.cfg().get("idioma_tele", STREMIO_START_LANG) if android else ""
+    if "idioma" in own:  # no está en chino: solo la traducción
+        label, langs = {"es": "Español", "en": "English"}[lengua], [STREMIO_LANG[lengua]] + ([tele] if tele else [])
+        url = f"{base}/espanol/srt/{film}?{srv.srt_query('espanol')}&n={len(own['cues'])}"
+        return [{"id": label + (solo if n else ""), "url": f"{url}&o={n}", "lang": x, "label": label}
+                for n, x in enumerate(dict.fromkeys(langs))] if own["cues"] else []
+    subs = [{"id": f"{n}. {label}" if android else label, "url": f"{base}/{mode}/srt/{film}?{srv.srt_query(mode)}",
+             "lang": STREMIO_CHINESE[lengua] if android else srv.LANG, "label": label}
+            for n, (mode, label) in enumerate(STREMIO_MODES[lengua].items(), 1)]
+    first = subs[0]
+    for x in dict.fromkeys([tele, STREMIO_LANG[lengua]] if tele else []):
+        espacio = "" if x == tele else " "  # no se ve, y dos con el mismo `id` serían uno solo
+        subs.append({**first, "id": f"{first['label']}{solo}{espacio}", "url": f"{first['url']}&solo={x}", "lang": x})
+    return subs
+
 
 # Lo que el addon cuenta de sí mismo. Lo más importante va primero: en la lista de addons de Stremio entran los primeros renglones.
 # Stremio guarda este texto al instalar: lo nuevo se ve cuando se vuelve a instalar.
 STREMIO_TEXTS = {
     "es": {
         "does": [
-            ("Subtítulos a tiempo", "En cualquier película o serie, acomoda los que están corridos, los traduce con IA si solo hay en otro "
-                                    "idioma y, si no hay ninguno, los crea escuchando el video. Con o sin RealDebrid."),
+            ("Subtítulos a tiempo, siempre", "En cualquier película o serie y en {langs} idiomas: acomoda los que están corridos, los traduce con IA si solo "
+                                             "hay en otro idioma y, si no hay ninguno, los crea escuchando el video. Con o sin RealDebrid."),
             ("Para aprender chino", "中文 + Pinyin + Español, 中文 + Pinyin, 中文 + Español o 中文 solo, con un color para cada tono."),
             ("Tus videos", "Una fila con los que agregaste de YouTube, Bilibili, TikTok y {more} sitios más, y con tus propias películas."),
         ],
         "modes": "Los ves como más te sirva, con un color para cada tono:",
         "pc": "Lo prepara todo tu PC, que tiene que estar prendida. Las apps para la PC, la tele y el celular están en zimu.stream.",
-        "title": "Zimu Stream en Stremio",
+        "title": "En Stremio, elegí Zimu Stream y olvidate de buscar subtítulos",
         "how": "Entrá a Stremio con tu cuenta, la misma de tu tele, y tocá el botón. Es un solo addon y se instala una sola vez.",
         "button": "📺 Instalar Zimu Stream en Stremio",
-        "where": "En la tele, abrí Subtítulos. El que va a tiempo es «Zimu Stream», dentro de Español. Los de chino son cuatro renglones "
-                 "seguidos: «Chinotri» (los 3 juntos), «Chinopin» (chino y pinyin), «Chinoesp» (chino y español) y «Chino» (solo chino). "
-                 "En tus videos, Chinotri se pone solo: es el renglón «English».",
+        "had": "¿Ya lo tenías? Tocá el mismo botón y después «Actualizar».",
+        "first": "Para que se prenda solo",
+        "setting": "En los ajustes de Stremio de tu tele, poné tu idioma en «Idioma de subtítulos predeterminado».",
+        "where": "En la tele, abrí Subtítulos y elegí tu idioma: el de arriba es Zimu Stream. Los de chino están juntos en «Chino (Zimu)», siempre en este "
+                 "orden: los 3 juntos, chino y pinyin, chino y español, y solo chino. En tus videos se pone solo el de los 3 juntos.",
         "before": "¿Tenías «Zimu Subtitler» o «Chino TV»? Este los reemplaza: desinstalalos después.",
         "only": "中文 solo",
         "temporal": "Ojo: esta dirección cambia cada vez que se reinicia Zimu Stream en tu PC. Si la tele deja de encontrar el addon, volvé a instalarlo desde acá.",
@@ -656,19 +738,21 @@ STREMIO_TEXTS = {
     },
     "en": {
         "does": [
-            ("Subtitles on time", "In any movie or show, it syncs the ones that are off, translates them with AI if they only exist in "
-                                  "another language and, if there are none, creates them by listening to the video. With or without RealDebrid."),
+            ("Subtitles in sync, always", "In any movie or show and in {langs} languages: it syncs the ones that are off, translates them with AI if they only "
+                                          "exist in another language and, if there are none, creates them by listening to the video. With or without RealDebrid."),
             ("For learning Chinese", "中文 + Pinyin + English, 中文 + Pinyin, 中文 + English or 中文 only, with a color for each tone."),
             ("Your videos", "A row with the ones you added from YouTube, Bilibili, TikTok and {more} more sites, and your own movies."),
         ],
         "modes": "See them the way that suits you, with a color for each tone:",
         "pc": "Your PC does all the work, so it has to be on. Get the PC, TV and phone apps at zimu.stream.",
-        "title": "Zimu Stream in Stremio",
+        "title": "In Stremio, pick Zimu Stream and stop hunting for subtitles",
         "how": "Open Stremio with your account, the same one as your TV, and tap the button. It's a single addon and you install it just once.",
         "button": "📺 Install Zimu Stream in Stremio",
-        "where": "On your TV, open Subtitles. The one that is on time is “Zimu Stream”, under English. The Chinese ones are four entries in a "
-                 "row: “Chinotri” (all three lines), “Chinopin” (Chinese and pinyin), “Chinoeng” (Chinese and English) and “Chino” (Chinese "
-                 "only). In your videos, Chinotri turns on by itself: it is the “English” entry.",
+        "had": "Already have it? Tap the same button and then “Upgrade”.",
+        "first": "To have it turn on by itself",
+        "setting": "In Stremio's settings on your TV, set “Default Subtitles Language” to yours.",
+        "where": "On your TV, open Subtitles and pick your language: the top one is Zimu Stream. The Chinese ones are together in “Chinese (Zimu)”, always in "
+                 "this order: all three lines, Chinese and pinyin, Chinese and English, and Chinese only. In your own videos, the one with all three turns on by itself.",
         "before": "Did you have “Zimu Subtitler” or “Chino TV”? This one replaces them: uninstall them afterwards.",
         "only": "中文 only",
         "temporal": "Heads up: this address changes every time Zimu Stream restarts on your PC. If your TV stops finding the addon, install it again from here.",
@@ -679,7 +763,8 @@ STREMIO_TEXTS = {
 
 def _stremio_does(srv):
     """[(título, texto)]: las tres cosas que hace el addon, en el idioma elegido."""
-    return [(title, text.format(more=len(srv.enlaces.NOMBRES) - 3)) for title, text in STREMIO_TEXTS[srv.idioma()]["does"]]
+    count = {"more": len(srv.enlaces.NOMBRES) - 3, "langs": len(idiomas.TODOS)}
+    return [(title, text.format(**count)) for title, text in STREMIO_TEXTS[srv.idioma()]["does"]]
 
 
 def stremio_description(srv):
@@ -687,11 +772,17 @@ def stremio_description(srv):
     return "\n".join([*does, STREMIO_TEXTS[srv.idioma()]["pc"]])
 
 
+def _in_stremio(manifest):
+    """La página de ese addon en Stremio, con el botón para instalarlo o desinstalarlo."""
+    return "https://web.stremio.com/#/addons?addon=" + urllib.parse.quote(manifest, safe="")
+
+
 def _stremio_addons(srv, base, is_remote=False):
     """Enlace para instalar en Stremio. `direccion`: "fija" (sirve siempre), "temporal" (la del tunel, cambia en cada
     arranque) o "esta_pc". Si hace falta clave va la de la tele: cambiar el QR no la deja sin addon."""
     seg = _security_cfg(srv)
-    base = (srv.cfg().get("direccion_fija") or "").rstrip("/") or re.sub(r"/t/[A-Za-z0-9_-]{12,64}$", "", base)
+    fija = srv.cfg().get("direccion_fija") or srv.cfg().get("direccion_addon") or ""  # la segunda la anota el Panel cuando ya anda
+    base = fija.rstrip("/") or re.sub(r"/t/[A-Za-z0-9_-]{12,64}$", "", base)
     host = _host_name(base)
     if host in LOCAL_HOSTS and not is_remote:
         direccion, con_clave = "esta_pc", bool(seg.get("pedir_en_local"))
@@ -701,7 +792,6 @@ def _stremio_addons(srv, base, is_remote=False):
         direccion, con_clave = ("temporal" if host.endswith(".trycloudflare.com") else "fija"), True
     if con_clave and seg.get("activa"):
         base = f"{base}/t/{seg.get('clave_tele') or ensure_auto_pairing_security(srv.DATOS)['clave_tele']}"
-    install = lambda man: "https://web.stremio.com/#/addons?addon=" + urllib.parse.quote(man, safe="")
     allinone_man = f"{base}/stremio/manifest.json"
     return [{
         "key": "allinone",
@@ -709,7 +799,7 @@ def _stremio_addons(srv, base, is_remote=False):
         "direccion": direccion,
         "name": "Zimu Stream",
         "manifest": allinone_man,
-        "install_url": install(allinone_man),
+        "install_url": _in_stremio(allinone_man),
     }]
 
 
@@ -740,6 +830,7 @@ li b{{display:block;color:#f3f6fc}}
 .tag{{display:inline-block;background:#182132;border:1px solid #243045;border-radius:999px;padding:3px 10px;margin:8px 6px 0 0;font-size:.8rem;color:#dce6f7}}
 .btn{{display:block;text-align:center;padding:13px 18px;border-radius:11px;background:#e5484d;color:#fff;text-decoration:none;font-weight:700;font-size:1rem}}
 .btn:hover{{background:#f0555a}}
+h2{{margin:22px 0 8px;font-size:1rem}}
 .note{{font-size:.82rem;margin:12px 0 0}}
 .warn{{color:#e3b341}}
 </style></head><body><div class="card">
@@ -748,6 +839,9 @@ li b{{display:block;color:#f3f6fc}}
 <ul>{does}</ul>
 <a class="btn" href="{esc(primary["install_url"])}">{esc(says["button"])}</a>
 {aviso}
+<p class="note">{esc(says["had"])}</p>
+<h2>{esc(says["first"])}</h2>
+<p>{esc(says["setting"])}</p>
 <p class="note">{esc(says["where"])}</p>
 <p class="note">{esc(says["before"])} {esc(says["pc"])}</p>
 </div></body></html>"""
@@ -760,7 +854,7 @@ def _handle_stremio_allinone(handler, srv, path):
         handler.send_json({
             "id": "stream.zimu.addon",
             "version": srv.VERSION,
-            "name": "Zimu Stream",
+            "name": STREMIO_NAME,
             "description": stremio_description(srv),
             "logo": f"{base}/youtube/icono-192.png?v=2",
             "resources": [
@@ -779,51 +873,31 @@ def _handle_stremio_allinone(handler, srv, path):
     if re.fullmatch(r"/stremio/(meta|stream)/movie/[^/]+\.json", path):
         handler.youtube_get("/youtube" + path[len("/stremio"):])
         return True
-    m = re.fullmatch(r"/stremio/arreglo/([0-9a-f]{20})\.srt", path)
+    m = STREMIO_ON_TIME_RE.fullmatch(urllib.parse.unquote(path))
+    if m:
+        texto = srv.arreglos.dar(m.group(2), m.group(3), *stremio_file(handler.path, m.group(4)), m.group(1), de_donde_mira(handler))
+        handler.send(200, texto, "application/x-subrip; charset=utf-8")
+        return True
+    m = re.fullmatch(r"/stremio/arreglo/([0-9a-f]{20})\.srt", path)  # las direcciones de hasta la 3.1.0
     if m:
         texto = srv.arreglos.pedir(m.group(1), de_donde_mira(handler))
         handler.send(404 if texto is None else 200, texto or "", "application/x-subrip; charset=utf-8")
         return True
     m = re.fullmatch(r"/stremio/subtitles/(movie|series)/([^/]+?)(?:/([^/]*))?\.json", path)
     if m:
-        kind, vid = m.group(1), urllib.parse.unquote(m.group(2))
-        subs, clave = [], ""
-        android = not handler.headers.get("Origin")
-        if vid.startswith("tt") and not vid.startswith(srv.YT_PREFIX):  # el que va a tiempo con el video, sea chino o no
-            clave = srv.arreglos.anotar(kind, vid, m.group(3), de_donde_mira(handler))
-            subs.append({
-                "id": STREMIO_ON_TIME[srv.idioma()],
-                "url": f"{handler.base()}/stremio/arreglo/{clave}.srt?v={srv.VERSION}",
-                "lang": "eng" if srv.idioma() == "en" else "spa",
-                "label": STREMIO_ON_TIME[srv.idioma()],
-            })
-        own = srv.read_json(srv.yt_data_path(vid[len(srv.YT_PREFIX):])) if vid.startswith(srv.YT_PREFIX) else None
-        i = srv.best_index(kind, vid)
-        if own and "idioma" in own:  # un video propio que no esta en chino: solo la traduccion, que en Android ademas se pone sola
-            if own["cues"]:
-                sub = {"url": f"{handler.base()}/espanol/srt/{kind}/{urllib.parse.quote(vid)}/0.srt?{srv.srt_query('espanol')}&n={len(own['cues'])}",
-                       "label": {"es": "Español", "en": "English"}[srv.idioma()]}
-                langs = [{"es": "spa", "en": "eng"}[srv.idioma()], srv.cfg().get("idioma_tele", STREMIO_START_LANG) if android else ""]
-                subs += [{**sub, "id": f"{sub['label']} {n}", "url": f"{sub['url']}&o={n}", "lang": x}
-                         for n, x in enumerate(dict.fromkeys(filter(None, langs)), 1)]
-        elif i is not None:
-            srv.prewarm(kind, vid)
-            qvid = urllib.parse.quote(vid)
-            # Van siempre los 4: el usuario quiere un solo addon con todas las opciones. Stremio en la PC y en la web manda
-            # Origin y muestra `label`; la app de Android no lo manda y del subtítulo solo muestra el código de idioma.
+        kind, vid, android = m.group(1), urllib.parse.unquote(m.group(2)), not handler.headers.get("Origin")
+        if vid.startswith(srv.YT_PREFIX):
+            subs = stremio_own(srv, handler.base(), vid, android) if vid[len(srv.YT_PREFIX):] in srv.yt_db() else []
+            if any("/hanzi/" in x["url"] for x in subs):  # está en chino
+                srv.prewarm(kind, vid)
+        elif re.fullmatch(STREMIO_FILM_RE, f"{kind}/{vid}"):
+            subs = stremio_menu(handler.base(), kind, vid, m.group(3), android, srv.idioma())
             srv.log("Stremio pide subtítulos desde", "Android" if android else "PC o web", "-", (handler.headers.get("User-Agent") or "sin nombre")[:80])
-            for key in ("completo", "pinyin", "espanol", "hanzi"):
-                name = srv.mode_name(key)
-                subs.append({
-                    "id": name,
-                    "url": f"{handler.base()}/{key}/srt/{kind}/{qvid}/{i}.srt?{srv.srt_query(key)}" + (f"&a={clave}" if clave else ""),
-                    "lang": STREMIO_ANDROID_LANGS[srv.idioma()][key] if android else srv.LANG,
-                    "label": name,
-                })
-            start = srv.cfg().get("idioma_tele", STREMIO_START_LANG)
-            if android and start and vid.startswith(srv.YT_PREFIX):  # en los videos propios, Chinotri se pone solo
-                first = subs[0]
-                subs.append({**first, "id": first["id"] + " (arranca solo)", "url": first["url"] + "&solo=1", "lang": start})
+            srv.arreglos.anotar(kind, vid, *stremio_extra(m.group(3)), de_donde_mira(handler))
+            if srv.arreglos.usa("chino"):
+                srv.prewarm(kind, vid)
+        else:
+            subs = []
         handler.send_json({"subtitles": subs, "cacheMaxAge": 600})
         return True
     return False
@@ -1412,7 +1486,7 @@ def handle_get(handler, srv, path):
         seg = ensure_auto_pairing_security(srv.DATOS, active=True)
         if hasattr(srv, "_cfg") and isinstance(srv._cfg, dict):
             srv._cfg["mtime"] = -1.0
-        handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"]})
+        handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"], "addon": ensure_addon_address(srv.DATOS)})
         return True
 
     if path == "/api/web/teles" and not getattr(handler, "tele", False):
@@ -1602,7 +1676,7 @@ def handle_post(handler, srv, path):
         seg = ensure_auto_pairing_security(srv.DATOS, active=True)
         if hasattr(srv, "_cfg") and isinstance(srv._cfg, dict):
             srv._cfg["mtime"] = -1.0
-        handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"]})
+        handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"], "addon": ensure_addon_address(srv.DATOS)})
         return True
 
     if path == "/api/web/local/renew-key":

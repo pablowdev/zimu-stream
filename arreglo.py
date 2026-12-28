@@ -1,13 +1,14 @@
 """
-El arreglo de subtitulos de Zimu Stream: para cualquier pelicula o serie de Stremio, un subtitulo en el idioma del usuario que
-vaya a tiempo con lo que se oye. En Stremio es una opcion mas, dentro de "Español" (o "English").
+El arreglo de subtitulos de Zimu Stream: para cualquier pelicula o serie de Stremio, un subtitulo que vaya a tiempo con lo que se
+oye, en el idioma que se elija. En Stremio es la opcion "Zimu Stream" de cada idioma (los de idiomas.json).
 
 1. Apenas se elige, y sin tocar el video: por el nombre del archivo se reconoce de que version es, y los subtitulos de esa misma
-   version, en cualquier idioma, dicen los tiempos (versiones). El que esta en el idioma del usuario se acomoda a esos (traduccion).
+   version, en cualquier idioma, dicen los tiempos (versiones). El que esta en el idioma elegido se acomoda a esos (traduccion).
 2. Si se puede leer el video (con RealDebrid conectado, o si Stremio lo baja por torrent), de fondo se leen unos pedazos (fuente.py),
    se escuchan con Whisper y se buscan esas frases en los subtitulos del idioma que se habla: el que mejor va es la referencia
    (referencia). Es lo unico seguro del todo. Tarda cerca de un minuto.
-3. Si no hay ninguno en el idioma del usuario, traduce. Si no hay ninguno que vaya, escribe uno escuchando todo.
+3. Si no hay ninguno en el idioma elegido, traduce, y mientras tanto muestra el que haya en ingles. Si no hay ninguno que vaya, escribe
+   uno escuchando todo.
 """
 import bisect
 import collections
@@ -24,6 +25,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, wait
 
 import fuente
+import idiomas
 from fuente import SEGUIDAS, nombre_simple, palabras
 
 # Las mismas velocidades que server.SCALES: 23,976 / 24 / 25 cuadros por segundo
@@ -478,7 +480,7 @@ IDIOMAS = {
     "pl": "pol pl", "cs": "cze ces cs", "hu": "hun hu", "ro": "rum ron ro", "el": "gre ell el", "he": "heb he iw", "th": "tha th",
     "vi": "vie vi", "id": "ind id", "uk": "ukr uk", "fa": "per fas fa", "bg": "bul bg", "hr": "hrv scr hr", "sr": "srp scc sr",
     "sk": "slo slk sk", "sl": "slv sl", "ca": "cat ca", "ms": "may msa ms", "ta": "tam ta", "te": "tel te", "ml": "mal ml", "bn": "ben bn",
-    "et": "est et", "lv": "lav lv", "lt": "lit lt", "is": "ice isl is", "eu": "baq eus eu", "gl": "glg gl",
+    "et": "est et", "lv": "lav lv", "lt": "lit lt", "is": "ice isl is", "eu": "baq eus eu", "gl": "glg gl", "ur": "urd ur", "tl": "tgl fil tl",
 }
 _DE_CODIGO = {c: k for k, v in IDIOMAS.items() for c in v.split()}
 
@@ -486,6 +488,9 @@ _DE_CODIGO = {c: k for k, v in IDIOMAS.items() for c in v.split()}
 def lengua(codigo):
     """"spl" -> "es"; "" si no se conoce."""
     return _DE_CODIGO.get((codigo or "").lower(), "")
+
+
+RAPIDOS = ("es", "en")  # a estos los sabe traducir tambien el traductor basico, en segundos: los demas, solo la IA
 
 
 Z = "Zimu Stream: "
@@ -498,6 +503,7 @@ AVISOS = {
                            "o volvé a elegir este.",
         "sigue": Z + "hasta acá llegué por ahora. Para seguir, retrocedé un poco o volvé a elegir este subtítulo.",
         "mejor": Z + "en unos {n} minutos va a estar mejor traducido: retrocedé un poco o volvé a elegir este subtítulo.",
+        "prestado": Z + "no hay subtítulos en español para este video: estos están en inglés.",
         "sin_cuenta": Z + "puede que este subtítulo no vaya a tiempo. Si usás RealDebrid, conectalo en Zimu Stream de tu PC y lo acomodo "
                           "escuchando el video.",
         "otra_conexion": Z + "puede que este subtítulo no vaya a tiempo. No puedo escuchar el video, porque tu PC está en otra conexión a internet.",
@@ -507,6 +513,7 @@ AVISOS = {
         "nada": Z + "no hay subtítulos para este video, y no pude escucharlo para escribirlos.",
         "nada_sin_cuenta": Z + "no hay subtítulos para este video. Si usás RealDebrid, conectalo en Zimu Stream de tu PC y los escribo escuchándolo.",
         "nada_ocupado": Z + "ahora no puedo bajar los subtítulos. En unos minutos, retrocedé un poco o volvé a elegir este.",
+        "sin_chino": Z + "no hay subtítulos en chino para este video.",
     },
     "en": {
         "escuchando": Z + "I'm listening to the video to put this subtitle on time. In a minute, go back a little or choose it again.",
@@ -524,8 +531,24 @@ AVISOS = {
         "nada": Z + "there are no subtitles for this video, and I couldn't listen to it to write them.",
         "nada_sin_cuenta": Z + "there are no subtitles for this video. If you use RealDebrid, connect it in Zimu Stream on your PC and I'll write them while I listen.",
         "nada_ocupado": Z + "I can't download the subtitles right now. In a few minutes, go back a little or choose this one again.",
+        "sin_chino": Z + "there are no Chinese subtitles for this video.",
     },
 }
+
+# En los demas idiomas (idiomas.json) hay tres carteles, que alcanzan para todos los casos
+_ESPERA, _DUDOSO = ("escuchando", "preparando", "traduciendo", "escribiendo", "sigue", "mejor", "nada_ocupado"), (
+    "sin_cuenta", "otra_conexion", "no_encontrado", "no_pude", "no_coincide")
+DE_DERECHA = ("ar", "he", "fa", "ur")
+
+
+def carteles(codigo):
+    """Lo que se le dice al que mira, en su idioma: ver AVISOS."""
+    if codigo in AVISOS:
+        return AVISOS[codigo]
+    i, firma = idiomas.POR_CODIGO[codigo], Z.strip() + "\n" if codigo in DE_DERECHA else Z  # mezclado con letras latinas se desordena
+    return {**dict.fromkeys(_ESPERA, firma + i["espera"]), **dict.fromkeys(_DUDOSO, firma + i["dudoso"]),
+            **dict.fromkeys(("nada", "nada_sin_cuenta"), firma + i["nada"]), "prestado": firma + i["otro"]}
+
 
 # Propaganda de los sitios de subtitulos: con una direccion de internet, en cualquier lado; las firmas, solo al principio y al final
 SITIOS = re.compile(r"opensubtitles|osdb\.|www\.|https?:|\w\.(?:com|net|org|tv)\b|addic7ed|subscene|podnapisi|subdivx|argenteam|tusubtitulo", re.I)
@@ -538,6 +561,10 @@ def _para_traducir(c):
     t = " ".join(RUIDO.sub(" ", " ".join(c["lines"])).split())
     t = re.sub(r"^(?:- )+(?=- )|(?: -)+$", "", t)  # el guion de lo que se saco
     return t if t.count("- ") > 1 else t.removeprefix("- ")
+
+
+def solo_habla(lineas):
+    return [c for c in lineas if palabras(RUIDO.sub(" ", " ".join(c["lines"])))]
 
 
 def sin_propaganda(lineas):
@@ -617,6 +644,15 @@ def con_avisos(lineas, aviso, cada, hasta=0, desde=0):
     return sorted(out + sueltos)
 
 
+def en_srt(lineas, fmt_time):
+    return "\n".join(f"{k}\n{fmt_time(a)} --> {fmt_time(b)}\n{t}\n" for k, (a, b, t) in enumerate(lineas, 1))
+
+
+def solo_cartel(aviso, fmt_time):
+    """Un subtitulo que no trae mas que el aviso, a cada rato: no se sabe por donde va la pelicula."""
+    return en_srt(con_avisos([], aviso, 20, 3 * 3600000), fmt_time)
+
+
 # ---------------------------------------------------------------- el servicio
 VERSION = 1  # cambiarlo vuelve a hacer los que estaban listos
 FRENO = 600  # segundos sin bajar nada cuando OpenSubtitles pide parar
@@ -645,6 +681,8 @@ class Arreglos:
         self._cond = threading.Condition(threading.RLock())
         self._fichas, self._cola, self._haciendo, self._ultima = {}, [], "", ""  # la cola, de menor a mayor apuro
         self._rapidos, self._subs, self._frenado = set(), collections.OrderedDict(), 0.0
+        # de cada pelicula: el tamano del archivo, y lo que se encontro al escucharla, que sirve para todos los idiomas
+        self._tamanos, self._oidas = collections.OrderedDict(), collections.OrderedDict()
         self._hilo, self._abierto, self._esperan = None, threading.local(), 0  # el que escucha: si este hilo ya lo tiene, y cuantos lo esperan
         self.rd.al_conectar = self._prepararse
         self._uso = srv.read_json(os.path.join(self.carpeta, "uso.json")) or {}
@@ -662,13 +700,15 @@ class Arreglos:
                     r = self._nueva(clave, *(d.get(k) for k in ("kind", "vid", "nombre", "bytes", "idioma")))
                     if d.get("v") == VERSION and d["como"] != "mayoria":  # hasta la 2.14.0 se elegia el que coincidia con mas
                         # si no era seguro, se vuelve a mirar: a los estrenos les van subiendo subtitulos
-                        r.update(d, paso="listo" if d["listo"] else "", rapido=d["como"] not in ("", "version") or bool(d.get("segura")))
+                        seguro = d["como"] not in ("", "version", "prestado") or (d["como"] == "version" and bool(d.get("segura")))
+                        r.update(d, paso="listo" if d["listo"] else "", rapido=seguro)
                     self._fichas[clave] = r
             return r
 
     @staticmethod
     def _nueva(clave, kind, vid, nombre, bytes_, idioma):
-        # como: "" / "version" (sin escuchar) / "a_tiempo" (lineas) o "traducido" / "escrito" (el texto va en otro archivo, que la IA completa)
+        # como: "" / "version" (sin escuchar) / "prestado" (en ingles, mientras no haya otro) / "a_tiempo" (los cuatro, en lineas) o "traducido" /
+        # "escrito" (el texto va en otro archivo, que la IA completa)
         # segura: se reconocio de que version es el video, y no hace falta avisar nada
         return {"v": VERSION, "clave": clave, "kind": kind, "vid": vid, "nombre": nombre, "bytes": bytes_ or 0, "idioma": idioma, "titulo": "",
                 "listo": False, "como": "", "segura": False, "archivo": "", "lineas": [], "hasta": 0, "chino": None, "escuchado": False, **DE_AHORA}
@@ -692,12 +732,8 @@ class Arreglos:
         return os.path.join(self.carpeta, clave + ".texto.json")
 
     # ---- lo que llama el addon
-    def anotar(self, kind, vid, extra, desde):
-        """Stremio pide los subtitulos de un video: se anota cual es. Devuelve la clave para la direccion del subtitulo. Lo pide dos
-        veces: la primera con el nombre del archivo y, un segundo despues, tambien con el tamano."""
-        e = urllib.parse.parse_qs(extra or "")
-        uno, idioma = lambda k: (e.get(k) or [""])[0], self.srv.idioma()
-        nombre, bytes_ = uno("filename"), int(uno("videoSize")) if uno("videoSize").isdigit() else 0
+    def _abrir(self, kind, vid, nombre, idioma, desde):
+        """La ficha de esa pelicula en ese idioma."""
         clave = hashlib.sha1("|".join((kind, vid, nombre, idioma)).encode()).hexdigest()[:20]
         with self._cond:
             r = self._ficha(clave) or self._nueva(clave, kind, vid, nombre, 0, idioma)
@@ -706,10 +742,37 @@ class Arreglos:
             for vieja in list(self._fichas)[:-30]:  # estan en el disco
                 if vieja not in self._cola and vieja not in self._rapidos and vieja != self._haciendo:
                     del self._fichas[vieja]
-            self._poner(r, guardar=True, desde=desde, bytes=bytes_ or r["bytes"])
-        if not r["listo"] and time.time() - self._uso.get("ultimo", 0) < 30 * 86400:  # lo usa: se va adelantando
-            self._empezar(r)
-        return clave
+            self._poner(r, guardar=True, desde=desde, bytes=self._tamanos.get((kind, vid, nombre)) or r["bytes"])
+        return r
+
+    def _tamano(self, kind, vid, nombre, bytes_):
+        if bytes_:
+            with self._cond:
+                self._tamanos[kind, vid, nombre] = bytes_
+                while len(self._tamanos) > 50:
+                    self._tamanos.popitem(last=False)
+
+    def usa(self, que):
+        """Si en el ultimo mes eligio alguno de estos: "ultimo", los que van a tiempo; "chino", los cuatro modos."""
+        return time.time() - self._uso.get(que, 0) < 30 * 86400
+
+    def _usado(self, **que):
+        self._uso.update(que)
+        self.srv.write_json(os.path.join(self.carpeta, "uso.json"), self._uso)
+
+    def anotar(self, kind, vid, nombre, bytes_, desde):
+        """Stremio pide la lista de un video: si usa los de aca, se va adelantando el del idioma que eligio la ultima vez. La pide dos veces:
+        la primera con el nombre del archivo y, un segundo despues, tambien con el tamano."""
+        self._tamano(kind, vid, nombre, bytes_)
+        if self.usa("ultimo"):
+            r = self._abrir(kind, vid, nombre, self._uso.get("idioma") or self.srv.idioma(), desde)
+            if not r["listo"]:
+                self._empezar(r)
+
+    def dar(self, kind, vid, nombre, bytes_, idioma, desde):
+        """El subtitulo de esa pelicula en ese idioma: ver pedir()."""
+        self._tamano(kind, vid, nombre, bytes_)
+        return self.pedir(self._abrir(kind, vid, nombre, idioma, desde)["clave"], desde)
 
     def pedir(self, clave, desde):
         """El subtitulo, para entregar ya mismo: el definitivo si esta, y si no lo mejor que haya, con un cartel. None si no se conoce.
@@ -717,8 +780,7 @@ class Arreglos:
         r = self._ficha(clave)
         if r is None:
             return None
-        self._uso["ultimo"] = time.time()
-        self.srv.write_json(os.path.join(self.carpeta, "uso.json"), self._uso)
+        self._usado(ultimo=time.time(), idioma=r["idioma"])
         self._poner(r, desde=desde, elegido=time.time())
         if not r["listo"]:
             self._empezar(r, elegido=True)
@@ -728,19 +790,17 @@ class Arreglos:
                     self._cond.wait(max(0.01, fin - time.time()))
         return self._mostrar(r)
 
-    def acomodar_chino(self, clave, i, d):
-        """El subtitulo chino numero i de los cuatro modos, a tiempo con el video si ya se pudo escuchar."""
-        c = (self._ficha(clave) or {}).get("chino")
+    def chino(self, kind, vid, nombre, bytes_, desde, i, d):
+        """El subtitulo chino numero i de los cuatro modos, a tiempo con el video. Si todavia no se sabe, se escucha para averiguarlo."""
+        self._tamano(kind, vid, nombre, bytes_)
+        self._usado(chino=time.time())
+        r = self._abrir(kind, vid, nombre, self.srv.idioma(), desde)
+        if not r["listo"] and r["chino"] is None and self.rd.conectado():
+            self._empezar(r)
+        c = r["chino"]
         if not c or c["i"] != i or not c["mapa"]:
             return d
         return {**d, "cues": mover(d["cues"], [Tramo(*t) for t in c["mapa"]])}
-
-    def eligio_chino(self, clave, desde):
-        """Eligio uno de los cuatro modos en chino: tambien se escucha el video, para ver si ese subtitulo va a tiempo."""
-        r = self._ficha(clave)
-        if r and not r["listo"] and r["chino"] is None and self.rd.conectado():
-            self._poner(r, desde=desde)
-            self._empezar(r)
 
     def _prepararse(self):
         """Recien conecto RealDebrid: se baja lo que hace falta para escuchar, si no estaba."""
@@ -832,12 +892,21 @@ class Arreglos:
         return sorted(((1.0 if s in r["suyos"] else parecido(r["nombre"], s), s) for s in self._todos(r)), key=lambda x: -x[0])
 
     def _opciones(self, r, leng, cuantos=8):
-        """Los subtitulos en ese idioma, bajados."""
-        return self._bajados([x for x in self._lista(r) if lengua(x[1].get("lang")) == leng][:cuantos])
+        """Los subtitulos en ese idioma, bajados. En el elegido, primero los de su variante: el portugues de Brasil, por ejemplo."""
+        de = [x for x in self._lista(r) if lengua(x[1].get("lang")) == leng]
+        if leng == idiomas.base(r["idioma"]):
+            de.sort(key=lambda x: not idiomas.suyo(r["idioma"], x[1].get("lang")))
+        return self._bajados(r, de[:cuantos])
 
-    def _bajados(self, con_nota):
+    @staticmethod
+    def _acompana(r, lineas, suyas):
+        """traduccion(), y con uno de la otra variante solo si con la suya no se puede."""
+        justo = [o for o in suyas if idiomas.suyo(r["idioma"], o.sub.get("lang"))]
+        return traduccion(lineas, justo) or (traduccion(lineas, suyas) if len(justo) < len(suyas) else None)
+
+    def _bajados(self, r, con_nota):
         with ThreadPoolExecutor(4) as h:
-            lineas = list(h.map(lambda x: self._bajar(x[1]["url"], lengua(x[1].get("lang"))), con_nota))
+            lineas = list(h.map(lambda x: self._bajar(x[1]["url"], lengua(x[1].get("lang")), r), con_nota))
         out, vistos = [], set()
         for (nota, s), x in zip(con_nota, lineas):
             huella = tuple((c["a"], c["lines"][0]) for c in x[5:40])
@@ -849,7 +918,7 @@ class Arreglos:
     def _versiones(self, r):
         """Los tiempos que puede tener el video, sin escucharlo: ver versiones(). Con pocos subtitulos suele alcanzar; si no, baja mas."""
         lista, out = self._lista(r), []
-        suyas = [x for x in lista if lengua(x[1].get("lang")) == r["idioma"]][:7]
+        suyas = [x for x in lista if lengua(x[1].get("lang")) == idiomas.base(r["idioma"])][:7]
         for cuantos in (6, 16):
             van, mas = collections.Counter(), []
             for nota, s in lista:  # que no sean todos de un mismo idioma, ni el mismo subtitulo subido varias veces
@@ -860,12 +929,17 @@ class Arreglos:
                     if len(mas) == cuantos:
                         break
             ya = {s["url"] for _, s in suyas}
-            out = versiones(self._bajados(suyas + [x for x in mas if x[1]["url"] not in ya]))
+            out = versiones(self._bajados(r, suyas + [x for x in mas if x[1]["url"] not in ya]))
             if len(lista) <= cuantos or (out and out[0].segura):
                 break
         return out
 
-    def _bajar(self, url, leng):
+    def _bajar(self, url, leng, r):
+        """Sus lineas. Si no esta en el idioma elegido es para comparar, y ahi importa solo lo que se habla."""
+        x = self._bajado(url, leng)
+        return x if leng == idiomas.base(r["idioma"]) else solo_habla(x)
+
+    def _bajado(self, url, leng):
         with self._cond:
             if url in self._subs:
                 self._subs.move_to_end(url)
@@ -885,8 +959,6 @@ class Arreglos:
         if leng == "zh":  # todo en simplificado, y sin el ingles que traen algunos
             t2s = srv.tools()["t2s"].convert
             x = [{**c, "lines": [t2s(l) for l in c["lines"] if srv.HAN.search(l)]} for c in x if srv.han_ratio([c])]
-        if leng != srv.idioma():
-            x = [c for c in x if palabras(RUIDO.sub(" ", " ".join(c["lines"])))]
         with self._cond:
             self._subs[url] = x
             while len(self._subs) > 80:
@@ -896,13 +968,15 @@ class Arreglos:
     # ---- 1. enseguida, sin el video
     def _rapido(self, r):
         try:
-            t0, vs, suyas = time.time(), self._versiones(r), self._opciones(r, r["idioma"], 7)
-            va = next(((v, *t) for v in vs for t in [traduccion(v.lineas, suyas)] if t), None)
+            t0, vs, suyas, como = time.time(), self._versiones(r), self._opciones(r, idiomas.base(r["idioma"]), 7), "version"
+            if not suyas and r["idioma"] != "en":  # mientras se traduce, o si no hay con que traducir: el que haya en ingles
+                suyas, como = self._opciones(r, "en", 7), "prestado"
+            va = next(((v, *t) for v in vs for t in [self._acompana(r, v.lineas, suyas)] if t), None)
             sub, lineas = (va[1].sub, mover(va[1].lineas, va[2])) if va else (suyas[0].sub, suyas[0].lineas) if suyas else ({}, [])
             segura = bool(va) and va[0] is vs[0] and va[0].segura
             with self._cond:
-                if lineas and r["como"] in ("", "version"):
-                    self._poner(r, guardar=True, como="version", segura=segura, lineas=plano(lineas), archivo=sub.get("subtitleFileName") or "")
+                if lineas and r["como"] in ("", "version", "prestado"):
+                    self._poner(r, guardar=True, como=como, segura=segura, lineas=plano(lineas), archivo=sub.get("subtitleFileName") or "")
             if vs:
                 self.srv.log(f"Subtítulo a tiempo: {r['vid']}: por la versión, {'seguro' if segura else 'dudoso'} ({vs[0].parte:.0%}, entre {len(vs)}), "
                              f"{time.time() - t0:.1f}s")
@@ -915,19 +989,35 @@ class Arreglos:
 
     # ---- 2. con el video
     def _hacer(self, r):
-        srv, t0, pedido = self.srv, time.time(), bool(r["elegido"])
+        srv, t0, pedido, peli = self.srv, time.time(), bool(r["elegido"]), (r["kind"], r["vid"], r["nombre"])
         self._poner(r, paso="buscando", motivo="")
         titulo = " ".join(self.titulo(r["clave"])).strip()
-        url, motivo = self._video(r)
+        oida = self._oidas.get(peli) if not r["escuchado"] and r["como"] != "escrito" else None
+        if oida:  # ya se escucho, para otro idioma
+            o = oida["opcion"]
+            oida = {**oida, "opcion": o._replace(lineas=self._bajar(o.sub["url"], oida["leng"], r) or o.lineas)}
+            try:
+                return srv.log(f"Subtítulo a tiempo: {titulo} ({r['idioma']}): {self._terminar(r, oida)}, con lo que ya había escuchado")
+            except RuntimeError as e:
+                srv.log(f"Subtítulo a tiempo: {titulo} ({r['idioma']}):", e)
+                url, motivo = None, "no_pude"
+        else:
+            if oida is not None:  # y ninguno coincidia
+                self._poner(r, escuchado=True)
+            url, motivo = self._video(r)
         if url:
             try:
                 f = fuente.ficha(url)
                 self._poner(r, paso="escuchando")
                 ref = None if r["escuchado"] or r["como"] == "escrito" else self._referencia(r, url, f)
                 if ref:
+                    self._oidas[peli] = ref
+                    while len(self._oidas) > 6:
+                        self._oidas.popitem(last=False)
                     como = self._terminar(r, ref)
-                    return srv.log(f"Subtítulo a tiempo: {titulo}: {como}, {ref['como']}, {time.time() - t0:.0f}s")
+                    return srv.log(f"Subtítulo a tiempo: {titulo} ({r['idioma']}): {como}, {ref['como']}, {time.time() - t0:.0f}s")
                 motivo = "no_coincide"
+                self._oidas.setdefault(peli, {})
                 self._poner(r, guardar=True, escuchado=True)
                 if r["elegido"] and self._se_puede_escribir(f):
                     return self._escribir(r, url, f)
@@ -937,19 +1027,19 @@ class Arreglos:
         with self._cond:
             while not r["rapido"]:
                 self._cond.wait(30)
-        if pedido and not r["como"]:  # no hay ninguno en el idioma del usuario: se traduce uno, con los tiempos que mas probablemente sean
-            vs = self._versiones(r)
-            for leng in ("en", "zh", *sorted(self._hay(r) - {"en", "zh", r["idioma"]})):
+        if pedido and r["como"] in ("", "prestado"):  # no hay ninguno en su idioma: se traduce uno, con los tiempos que mas probablemente sean
+            vs, hay = self._versiones(r), self._hay(r)
+            for leng in (x for x in dict.fromkeys(("en", "zh", *sorted(hay))) if x in hay and x != idiomas.base(r["idioma"])):
                 suyas = self._opciones(r, leng) if vs else []
                 t = traduccion(vs[0].lineas, suyas) if suyas else None
                 if suyas and self._traducir(r, mover(t[0].lineas, t[1]) if t else suyas[0].lineas, leng):
                     self._poner(r, segura=bool(t) and vs[0].segura)
                     break
-        if r["frenado"] and not r["como"]:
+        if r["frenado"] and r["como"] in ("", "prestado"):
             motivo = "ocupado"
         if r["elegido"] and not pedido:  # lo eligio mientras tanto: ahora si, todo
             return self._hacer(r)
-        srv.log(f"Subtítulo a tiempo: {titulo}: sin escuchar el video ({motivo}), {time.time() - t0:.0f}s")
+        srv.log(f"Subtítulo a tiempo: {titulo} ({r['idioma']}): sin escuchar el video ({motivo}), {time.time() - t0:.0f}s")
         self._poner(r, guardar=True, paso="no", motivo=motivo, probado=time.time(), a_pedido=pedido)
 
     def _video(self, r):
@@ -971,7 +1061,7 @@ class Arreglos:
 
     def _referencia(self, r, url, f):
         """Escucha unos pedazos y encuentra el subtitulo que va con ellos: {"leng", "lineas" (ya a tiempo), "sub", "oido", "como"} o None."""
-        hay, suyo = self._hay(r), r["idioma"]
+        hay, suyo = self._hay(r), idiomas.base(r["idioma"])
         if not hay:
             return None
         textos = [t for t in f["texto"] if not t["forzado"] and lengua(t["lengua"]) in hay]
@@ -1181,7 +1271,7 @@ class Arreglos:
         else:
             era = leng
         for a in dict.fromkeys(("en", r["idioma"])):
-            if a not in hay or a == era:
+            if a not in hay or a == era or a not in RAPIDOS:
                 continue
             dicho = oido if a == leng else self._en_otro(oido, leng, a)
             ref = self._buscar(r, dicho, a)
@@ -1191,15 +1281,15 @@ class Arreglos:
 
     def _en_el_suyo(self, r, ref):
         """Con la referencia a tiempo, el subtitulo hecho por personas en el idioma del usuario, tambien a tiempo: (lineas, sub) o None."""
-        suyo, leng, original = r["idioma"], ref["leng"], ref["opcion"].lineas
-        if leng == suyo:
+        suyo, leng, original = idiomas.base(r["idioma"]), ref["leng"], ref["opcion"].lineas
+        if leng == suyo and idiomas.suyo(r["idioma"], ref["opcion"].sub.get("lang")):
             return mover(original, ref["mapa"]), ref["opcion"].sub
         for cuantos in (8, 30):
-            t = traduccion(original, self._opciones(r, suyo, cuantos))
+            t = self._acompana(r, original, self._opciones(r, suyo, cuantos))
             if t:  # el corte del video ya se sabe donde esta, por lo que se escucho
                 return mover(t[0].lineas, componer(t[1], ref["mapa"])), t[0].sub
         # las lineas no empiezan juntas, pero quizas digan lo mismo
-        ops = self._opciones(r, suyo, 30) if leng in ("en", "zh") else []
+        ops = self._opciones(r, suyo, 30) if leng in ("en", "zh") and suyo in RAPIDOS and leng != suyo else []
         x = referencia(self._en_otro(ref["oido"], leng, suyo), ops) if ops else None
         return (mover(x[0].lineas, x[1]), x[0].sub) if x and len(x[1]) == 1 else None
 
@@ -1208,8 +1298,11 @@ class Arreglos:
         self._chino(r, ref)
         va = self._en_el_suyo(r, ref)
         if not va:
-            if self._traducir(r, mover(ref["opcion"].lineas, ref["mapa"]), ref["leng"], listo=True):
+            lineas = mover(ref["opcion"].lineas, ref["mapa"])
+            if self._traducir(r, lineas, ref["leng"], listo=True):
                 return f"traducido de {ref['leng']}"
+            if ref["leng"] == "en":
+                self._poner(r, guardar=True, como="prestado", segura=True, lineas=plano(lineas), rapido=True)
             raise RuntimeError(f"no hay con que traducir de {ref['leng']}")
         lineas, sub = va
         corrido = [round(x.corrimiento, 1) for x in ref["mapa"]]
@@ -1223,7 +1316,7 @@ class Arreglos:
             i = srv.best_index(r["kind"], r["vid"])
             if i is None:
                 return
-            suyas = self._bajar(srv.zh_entries(r["kind"], r["vid"])[i]["url"], "zh")
+            suyas = solo_habla(self._bajado(srv.zh_entries(r["kind"], r["vid"])[i]["url"], "zh"))
             if ref["leng"] == "zh":
                 anclas = anclar(ref["oido"], suyas)
                 mapa = trazar(anclas, suyas)[0] if len(anclas) >= max(3, len(ref["oido"]) / 2) else []
@@ -1244,7 +1337,7 @@ class Arreglos:
             t = _para_traducir(c)
             if palabras(t):
                 out.append({"a": c["a"], "b": c["b"], "zh": t, "py": "·", "pyc": "", "en": "", "en_src": "", "es": "", "es_src": ""})
-                if leng == idioma:
+                if leng == idiomas.base(idioma):
                     out[-1].update({idioma: t, idioma + "_src": idioma})
                 elif traducidas:
                     out[-1].update({idioma: traducidas[k], idioma + "_src": leng})
@@ -1264,8 +1357,8 @@ class Arreglos:
             srv.ia_pedir("arreglo", r["clave"], 0, suyo, 0)
 
     def _rapida(self, lineas, leng, suyo):
-        """La traduccion de cada linea, en segundos; None si de ese idioma solo sabe la IA."""
-        if leng in ("en", "zh") and leng != suyo:
+        """La traduccion de cada linea, en segundos; None si de ese idioma, o a ese, solo sabe la IA."""
+        if leng in ("en", "zh") and suyo in RAPIDOS and leng != suyo:
             return self.srv.mt_lines([_para_traducir(c) for c in lineas], leng, suyo)
         return None
 
@@ -1340,7 +1433,7 @@ class Arreglos:
 
     def _anotar(self, r, modelo, desde, so, leng, van):
         """Una parte del video, por escrito: (sus lineas, lo mismo con la forma de los subtitulos chinos y la traduccion rapida)."""
-        suyo, directo = r["idioma"], leng in ("en", "zh", r["idioma"])
+        suyo, directo = r["idioma"], leng in ("en", "zh", idiomas.base(r["idioma"]))
         en_ingles = lambda: [c for c in renglones(self._oir(modelo, [(desde, so)], leng, "translate")[0][1]) if van(c)]
         if not directo and not r["propio"]:  # del resto, Whisper lo pasa al ingles
             nuevas = en_ingles()
@@ -1370,16 +1463,17 @@ class Arreglos:
 
     # ---- lo que se ve en la tele
     def _mostrar(self, r):
-        srv, suyo, dichos = self.srv, r["idioma"], AVISOS[r["idioma"]]
+        srv, suyo, dichos = self.srv, r["idioma"], carteles(r["idioma"])
         lineas, aviso, cada, desde = [tuple(x) for x in r["lineas"]], "", 60, 0
         if r["como"] in ("traducido", "escrito"):
             d = srv.read_json(self.texto(r["clave"])) or {"cues": []}
-            lineas = [(c["a"], c["b"], c[suyo]) for c in d["cues"] if c.get(suyo)]
+            hasta_que = "" if suyo in RAPIDOS else "zh"  # sin traduccion rapida, lo que falta se muestra como esta: casi siempre, en ingles
+            lineas = [(c["a"], c["b"], c.get(suyo) or c.get(hasta_que)) for c in d["cues"] if c.get(suyo) or c.get(hasta_que)]
             falta = len(srv.ia_falta(d, suyo)) if d["cues"] else 0
             if (r["listo"] or r["paso"] == "no") and falta:
                 srv.ia_pedir("arreglo", r["clave"], 0, suyo, 0)
                 if falta > 0.1 * len(d["cues"]) and srv.ia_activa() and srv.ia.listo():
-                    aviso, cada = dichos["mejor"].format(n=max(2, srv.ia_minutes(falta))), 300
+                    aviso, cada = dichos["mejor"].format(n=max(2, srv.ia_minutes(falta))), 300 if suyo in RAPIDOS else 60
         if r["listo"] or aviso:
             pass
         elif r["como"] == "escrito":
@@ -1388,6 +1482,8 @@ class Arreglos:
             aviso, cada = dichos["escribiendo"].format(n=3), 60 if lineas else 20
         elif r["paso"] == "traduciendo":
             aviso, cada = dichos["traduciendo"], 20
+        elif r["como"] == "prestado":
+            aviso, cada = (dichos["prestado"], 600) if r["paso"] == "no" else (dichos["preparando"], 60)
         elif lineas and r["segura"] and r["motivo"] != "no_coincide":  # se reconocio la version: va bien
             pass
         elif r["paso"] == "no":
@@ -1402,7 +1498,7 @@ class Arreglos:
             aviso, cada = (dichos["escuchando"], 60) if lineas else (dichos["preparando"], 20)
         if aviso:
             lineas = con_avisos(lineas, aviso, cada, desde + 3 * 3600000 if desde or not lineas else 0, desde)
-        return "\n".join(f"{k}\n{srv.fmt_time(a)} --> {srv.fmt_time(b)}\n{t}\n" for k, (a, b, t) in enumerate(lineas, 1))
+        return en_srt(lineas, srv.fmt_time)
 
 
 def plano(lineas):
