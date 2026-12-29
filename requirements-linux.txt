@@ -1,0 +1,3 @@
+# Lo que instala Zimu Stream en Linux (instalar_linux.py): lo mismo que en Windows y lo que ahi trae winget
+-r requirements.txt
+deno>=2.9.0

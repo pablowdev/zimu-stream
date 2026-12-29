@@ -102,6 +102,11 @@
       awakeHelp: "Para que el celular y la tele no se queden sin videos. La pantalla se puede apagar igual.",
       startTitle: "Abrir Zimu Stream al prender la PC",
       startHelp: "Queda en segundo plano, con su ícono al lado del reloj.",
+      startHelpLinux: "Queda en segundo plano, para el celular y la tele.",
+      quitTitle: "Cerrar Zimu Stream del todo",
+      quitHelp: "El celular y la tele no ven tus videos hasta que lo vuelvas a abrir.",
+      quitBtn: "Cerrar",
+      quitDone: "Zimu Stream se cerró. Ya podés cerrar esta ventana.",
       version: "Versión {x}",
       versionAuto: "Se actualiza sola.",
       versionNew: "Está lista la {x}. Se instala sola cuando no la estés usando.",
@@ -213,6 +218,11 @@
       awakeHelp: "So your phone and TV don't run out of videos. The screen can still turn off.",
       startTitle: "Open Zimu Stream when the PC starts",
       startHelp: "It stays in the background, with its icon next to the clock.",
+      startHelpLinux: "It stays in the background, for your phone and TV.",
+      quitTitle: "Close Zimu Stream completely",
+      quitHelp: "Your phone and TV can't play your videos until you open it again.",
+      quitBtn: "Close",
+      quitDone: "Zimu Stream has been closed. You can close this window.",
       version: "Version {x}",
       versionAuto: "It updates itself.",
       versionNew: "Version {x} is ready. It installs itself when you're not using it.",
@@ -225,8 +235,13 @@
 
   window.ZimuAjustes = ({ $, t, state, textos, escapeHtml, showToast, apiGet, apiPost, ask, loadOverview, seAbre }) => {
     Object.keys(TEXTOS).forEach((lang) => Object.assign(textos[lang], TEXTOS[lang]));
-    const programa = window.chrome && window.chrome.webview;
-    const pedir = (que, valor) => programa && programa.postMessage(JSON.stringify({ pedir: que, valor }));
+    const enVentana = window.chrome && window.chrome.webview; // en Windows la página se ve adentro del programa
+    const PUENTE = "/api/web/local/programa"; // en Linux la ventana es de un navegador: se hablan por el servidor (puente.py)
+    let programa = !!enVentana;
+    const pedir = (que, valor) => {
+      if (enVentana) enVentana.postMessage(JSON.stringify({ pedir: que, valor }));
+      else if (programa) apiPost(PUENTE, { pedir: que, valor }).catch(() => {});
+    };
     let pc = null; // lo último que contó el programa
     let pagina = programa ? "celular" : "tele";
 
@@ -291,6 +306,9 @@
 
       $("awakeToggle").checked = pc.despierta;
       $("startToggle").checked = pc.inicio;
+      const enLinux = pc.sistema === "linux"; // ahí no hay un ícono al lado del reloj: se cierra desde acá
+      $("startHelpText").textContent = t(enLinux ? "startHelpLinux" : "startHelp");
+      $("quitRow").style.display = enLinux ? "" : "none";
       $("versionText").textContent = t("version").replace("{x}", pc.version);
       $("versionHelp").textContent = t(pc.actualizando ? "versionNow" : pc.nueva ? "versionNew" : "versionAuto").replace("{x}", pc.nueva);
       $("updateBtn").style.display = pc.nueva && !pc.actualizando ? "" : "none";
@@ -299,6 +317,45 @@
 
     window.zimuPC = (como) => { pc = como; mostrarPC(); };
     window.zimuConfig = abrir; // el ícono al lado del reloj
+
+    function hayPrograma(hay) {
+      programa = hay;
+      document.documentElement.classList.toggle("en-pc", hay);
+      if (hay) pedir("lista");
+      else pc = null;
+    }
+
+    async function copiar(texto) {
+      try {
+        await navigator.clipboard.writeText(texto);
+      } catch { // el navegador no deja: a la antigua
+        const el = Object.assign(document.createElement("textarea"), { value: texto });
+        document.body.append(el);
+        el.select();
+        document.execCommand("copy");
+        el.remove();
+      }
+    }
+
+    const LLAMADAS = { zimuConfig: (x) => window.zimuConfig(x), zimuArchivos: (x) => window.zimuArchivos(x), copiar };
+
+    async function escucharPrograma() {
+      const linux = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+      let desde = null;
+      for (;;) {
+        let d = null;
+        try { d = await apiGet(desde === null ? PUENTE : `${PUENTE}?desde=${desde}`); } catch { /* el servidor está arrancando */ }
+        if (d) {
+          desde = d.n;
+          if (d.programa !== programa) hayPrograma(d.programa);
+          if (d.estado) window.zimuPC(d.estado);
+          d.mensajes.forEach((m) => LLAMADAS[m.llama] && LLAMADAS[m.llama](m.con));
+        }
+        if (d && d.programa) continue;
+        if (!linux) return;
+        await new Promise((listo) => setTimeout(listo, 2000));
+      }
+    }
 
     // ---------------------------------------------------------------- Stremio y RealDebrid
     function mostrarStremio() {
@@ -424,7 +481,7 @@
     }
 
     function conectarBotones() {
-      document.documentElement.classList.toggle("en-pc", !!programa);
+      document.documentElement.classList.toggle("en-pc", programa);
       $("settingsBtn").addEventListener("click", () => (abierta() ? cerrar() : abrir()));
       $("settingsBackBtn").addEventListener("click", cerrar);
       $("settingsNav").addEventListener("click", (e) => {
@@ -462,7 +519,6 @@
         }
       });
 
-      if (!programa) return;
       const alTocar = { phonePauseBtn: "celular", folderOpenBtn: "abrir_carpeta", folderChangeBtn: "cambiar_carpeta", addLocalBtn: "elegir_videos", updateBtn: "actualizar" };
       Object.entries(alTocar).forEach(([id, que]) => $(id).addEventListener("click", () => pedir(que)));
       $("phoneCopyBtn").addEventListener("click", () => { pedir("copiar_enlace"); showToast(t("phoneCopied")); });
@@ -474,6 +530,19 @@
       video.addEventListener("playing", () => pedir("reproduce"));
       ["pause", "ended", "emptied"].forEach((ev) => video.addEventListener(ev, () => pedir("pausa")));
       pedir("estado");
+      if (enVentana || !["127.0.0.1", "localhost"].includes(location.hostname)) return;
+      $("quitBtn").addEventListener("click", () => { pedir("salir"); showToast(t("quitDone")); });
+      // La ventana de Zimu Stream lo dice en su dirección. Ahí los enlaces de afuera van al navegador donde están las cuentas del usuario
+      if (new URLSearchParams(location.search).has("ventana")) sessionStorage.setItem("zimu_ventana", "1");
+      if (sessionStorage.getItem("zimu_ventana")) {
+        document.addEventListener("click", (e) => {
+          const a = e.target.closest('a[target="_blank"]');
+          if (!a || !programa) return;
+          e.preventDefault();
+          pedir("abrir", a.href);
+        });
+      }
+      escucharPrograma();
     }
 
     return { abrir, cerrar, abierta, mostrar, conectarBotones, lista: () => pedir("lista") };

@@ -1,5 +1,5 @@
 """Lo que Zimu Stream deja en Windows fuera de su carpeta: los accesos directos, la lista de programas instalados, el arranque con la PC y
-la carpeta de videos. El instalador lo llama al terminar (`python instalado.py`).
+la carpeta de videos. El instalador lo llama al terminar (`python instalado.py`). En Linux, lo de afuera de la carpeta esta en linux.py.
 
 Y la mudanza de los nombres: la app se llamo Chino TV hasta la 2.12.1 y Zimu Subtitler hasta la 2.16.0, y por adentro siguio diciendo lo
 primero hasta la 2.18.0. En una PC que viene de antes, todo pasa solo a los nombres de ahora. Los de antes estan escritos nada mas que
@@ -18,6 +18,9 @@ import sys
 import uuid
 from pathlib import Path
 
+import linux
+
+WINDOWS = os.name == "nt"
 NAME, ID, APP_ID = "Zimu Stream", "ZimuStream", "ZimuStream.App"
 OLD_NAMES = ("Zimu Subtitler", "Chino TV")
 OLD_ID, OLD_APP_ID = "ChinoTV", "ChinoTV.ControlPanel.App"
@@ -33,20 +36,27 @@ SHCNE_ASSOCCHANGED = 0x08000000
 
 def language(ids: tuple = ()) -> str:
     """El idioma con el que arranca alguien nuevo. Es español si Windows esta en español o usa ese formato, igual que en el instalador."""
+    if not WINDOWS:
+        return linux.language()
     k = ctypes.windll.kernel32
     return "es" if any(i & 0x3FF == SPANISH for i in ids or (k.GetUserDefaultUILanguage(), k.GetUserDefaultLCID())) else "en"
 
 
 # ------------------------------------------------------------------ la carpeta de videos
+def videos_home() -> Path:
+    """La carpeta de videos del usuario, donde va la de Zimu Stream."""
+    return Path.home() / "Videos" if WINDOWS else linux.user_folder("VIDEOS", "Videos")
+
+
 def videos_folder(videos: Path | None = None) -> Path:
     """La carpeta donde van los videos si el usuario no eligio otra. Mientras no se pueda mudar, sigue siendo la que ya tenia."""
-    videos = videos or Path.home() / "Videos"
+    videos = videos or videos_home()
     return next((videos / n for n in (NAME, *OLD_NAMES) if (videos / n).is_dir()), videos / NAME)
 
 
 def move_videos(videos: Path | None = None) -> None:
     """Pasa a la carpeta de ahora lo que haya en las de antes. Lo que este en uso o ya este alla queda donde estaba."""
-    videos = videos or Path.home() / "Videos"
+    videos = videos or videos_home()
     new = videos / NAME
     for old in (videos / n for n in OLD_NAMES):
         with contextlib.suppress(OSError):
@@ -67,9 +77,9 @@ def move_videos(videos: Path | None = None) -> None:
 
 def moved_video(path: str, videos: Path | None = None) -> str:
     """Donde esta ahora un video que estaba en una carpeta de antes. Si no se mudo, el mismo lugar."""
-    videos = videos or Path.home() / "Videos"
+    videos = videos or videos_home()
     for old in (videos / n for n in OLD_NAMES):
-        if os.path.normcase(path).startswith(os.path.normcase(str(old)) + "\\") and not os.path.exists(path):
+        if os.path.normcase(path).startswith(os.path.normcase(str(old)) + os.sep) and not os.path.exists(path):
             now = str(videos / NAME) + path[len(str(old)):]
             if os.path.exists(now):
                 return now
@@ -186,6 +196,8 @@ def _delete(path: str) -> None:
 
 
 def programs_folder() -> Path:
+    if not WINDOWS:
+        return linux.data_home()
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
 
 
@@ -217,6 +229,10 @@ def _list_program(here: Path, version: str, hive: str) -> None:
 def catch_up(here: Path, version: str, folders: list[Path] | None = None, hive: str = "Software") -> str:
     """Pasa a los nombres de ahora lo que esta instalacion haya anotado con los de antes, tambien si recien cambio de carpeta. Se puede
     llamar siempre: si ya esta todo bien, no toca nada. Devuelve como se llamaba, si recien toma el nombre nuevo."""
+    if not WINDOWS:
+        if is_installed(here):
+            linux.add_to_menu(here)
+        return ""
     for entry in (OLD_ID, ID):
         noted = _read(f"{hive}\\{UNINSTALL}\\{entry}")
         before = Path(noted.get("InstallLocation") or ".")
@@ -249,6 +265,14 @@ def catch_up(here: Path, version: str, folders: list[Path] | None = None, hive: 
 
 def install(here: Path, version: str, folders: list[Path] | None = None, hive: str = "Software", programs: Path | None = None) -> None:
     """Lo ultimo que hace el instalador."""
+    if not WINDOWS:
+        linux.add_to_menu(here)
+        conf = {}
+        with contextlib.suppress(OSError, ValueError):
+            conf = json.loads((here / "config.json").read_text(encoding="utf-8"))
+        if is_installed(here) and conf.get("inicio_automatico") is not False:
+            linux.set_autostart_enabled(True, here=here)
+        return
     catch_up(here, version, folders, hive)
     for folder in (shortcut_folders() if folders is None else folders)[:2]:
         folder.mkdir(parents=True, exist_ok=True)
@@ -267,7 +291,7 @@ def install(here: Path, version: str, folders: list[Path] | None = None, hive: s
 
 
 def forget(here: Path, titles: dict[str, str], safe: Path, folders: list[Path] | None = None, hive: str = "Software") -> None:
-    """Saca de Windows todo lo de Zimu Stream y pone en `safe` los videos que haya adentro del programa. Su carpeta la borra quien llama."""
+    """Saca de la computadora todo lo de Zimu Stream y pone en `safe` los videos que haya adentro del programa. Su carpeta la borra quien llama."""
     inside = here / "youtube" / "videos"
     if inside.is_dir():
         for file in [f for f in inside.iterdir() if f.is_file()]:
@@ -275,6 +299,9 @@ def forget(here: Path, titles: dict[str, str], safe: Path, folders: list[Path] |
             target = safe / f"{title}{file.suffix}"
             safe.mkdir(parents=True, exist_ok=True)
             shutil.move(file, target if not target.exists() else safe / f"{title} ({file.stem}){file.suffix}")
+    if not WINDOWS:
+        linux.remove_from_menu()
+        return
     for link in our_shortcuts([here], shortcut_folders()[:2] if folders is None else folders):
         link.lnk.unlink(missing_ok=True)
     _write(f"{hive}\\{RUN}", {ID: None})

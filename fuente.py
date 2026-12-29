@@ -162,7 +162,8 @@ class _Blob(ctypes.Structure):
 
 
 def cifrar(datos, abrir=False):
-    """Con la cuenta de Windows: el archivo copiado a otra PC, o leido por otro usuario, no sirve."""
+    """Con la cuenta de Windows: el archivo copiado a otra PC, o leido por otro usuario, no sirve. En Linux no hay nada asi que ande en
+    todas: ahi lo cuida que el archivo lo pueda leer solo su dueño."""
     if os.name != "nt":
         return datos
     c, k = ctypes.WinDLL("crypt32", use_last_error=True), ctypes.WinDLL("kernel32")
@@ -210,7 +211,7 @@ class RealDebrid:
                 if os.path.exists(self.archivo):
                     os.remove(self.archivo)
             elif vuelta == self._vuelta:  # si no, cancelo o desconecto mientras RealDebrid contestaba
-                with open(self.archivo + ".tmp", "w", encoding="utf-8") as f:
+                with open(os.open(self.archivo + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                     json.dump({"cifrado": base64.b64encode(cifrar(json.dumps(datos).encode())).decode()}, f)
                 os.replace(self.archivo + ".tmp", self.archivo)
                 self._datos = datos

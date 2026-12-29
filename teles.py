@@ -18,11 +18,14 @@ Son renglones de texto con los campos separados por un espacio (los nombres, en 
 import hashlib
 import hmac
 import ipaddress
+import os
 import secrets
 import select
 import socket
 import threading
 import time
+
+import linux
 
 PUERTO = 47010
 LISTAS = 6  # conexiones sin usar que se le dejan a cada tele: con un video y la pantalla andando a la vez no tiene que esperar
@@ -213,7 +216,7 @@ class Teles:
         if self.destinos is not None:
             salidas = [("127.0.0.1", self.destinos)]
         else:
-            mias = {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
+            mias = (os.name != "nt" and linux.addresses()) or {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)}
             mias = [ip for ip in mias if any(ipaddress.ip_address(ip) in red for red in CASA)]
             salidas = [(ip, ["255.255.255.255", ip.rsplit(".", 1)[0] + ".255", *a_mano]) for ip in mias]
         enchufes, vistas = [], {}

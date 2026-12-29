@@ -1,5 +1,5 @@
 """
-Actualizacion automatica de Zimu Stream en Windows.
+Actualizacion automatica de Zimu Stream en la computadora (Windows y Linux: el paquete es el mismo).
 
 La ventana mira cada tanto cual es la ultima version publicada, la baja y comprueba que sea autentica. Cuando nadie la esta
 usando se cierra y deja trabajando una copia de este archivo, que cambia los programas y la vuelve a abrir. Si la version
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import ctypes
 import hashlib
 import hmac
@@ -21,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -49,7 +51,19 @@ START_WAIT_S = 180  # con la PC recien prendida el servidor puede tardar en cont
 MOVE_RETRY_S = 24 * 3600  # si la carpeta del programa estaba en uso y no se le pudo cambiar el nombre
 CLOSED_WAIT_S = 20  # si la que se abrio se cerro enseguida: puede que el usuario haya abierto otra justo antes
 REG_UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ZimuStream"
+WINDOWS = os.name == "nt"
+PROGRAM = "panel_control.py" if WINDOWS else "programa_linux.py"  # lo que se abre
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# Para lo que tiene que seguir andando cuando se cierra quien lo abrio
+APART = {"creationflags": NO_WINDOW} if WINDOWS else {"start_new_session": True, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+                                                      "stderr": subprocess.DEVNULL}
+
+
+def python_of(folder: Path, window: bool = False) -> Path:
+    """El Python que trae una instalacion. En Windows, el de las ventanas es otro: el comun abre tambien una negra."""
+    if WINDOWS:
+        return folder / "venv" / "Scripts" / ("pythonw.exe" if window else "python.exe")
+    return folder / "venv" / "bin" / "python"
 
 
 # ------------------------------------------------------------------ que version hay y cual es autentica
@@ -159,7 +173,7 @@ def unpack(package: Path, target: Path, version: str) -> None:
                 raise ValueError(f"nombre invalido en el paquete: {name}")
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(z.read(item))
-    if installed_version(target) != version or not (target / "panel_control.py").is_file():
+    if installed_version(target) != version or not (target / PROGRAM).is_file():
         raise ValueError("el paquete no es de la version que dice")
     for f in target.rglob("*.py"):
         compile(f.read_bytes(), str(f), "exec")
@@ -204,7 +218,23 @@ def _kernel32() -> ctypes.WinDLL:
     return k
 
 
+def _look(pid: int) -> tuple[str, int, int] | None:
+    """En Linux: como esta un programa, quien lo abrio y cuando. None si ya no existe."""
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text(errors="replace").rpartition(")")[2].split()
+    except OSError:
+        return None
+    return fields[0], int(fields[1]), int(fields[19])
+
+
 def _wait_exit(pid: int, timeout_s: float) -> bool:
+    if not WINDOWS:
+        limit = time.monotonic() + timeout_s
+        while (seen := _look(pid)) and seen[0] not in "ZX":  # Z: ya termino, falta que lo sepa quien lo abrio
+            if time.monotonic() > limit:
+                return False
+            time.sleep(0.05)
+        return True
     k = _kernel32()
     handle = k.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE
     if not handle:
@@ -217,6 +247,8 @@ def _wait_exit(pid: int, timeout_s: float) -> bool:
 
 def _parents() -> dict[int, int]:
     """El numero de cada programa abierto y el del que lo abrio."""
+    if not WINDOWS:
+        return {pid: seen[1] for pid in (int(p.name) for p in Path("/proc").iterdir() if p.name.isdigit()) if (seen := _look(pid))}
     k, entry, found = _kernel32(), _Entry(size=ctypes.sizeof(_Entry)), {}
     snapshot = k.CreateToolhelp32Snapshot(2, 0)
     more = k.Process32FirstW(snapshot, ctypes.byref(entry))
@@ -229,7 +261,16 @@ def _parents() -> dict[int, int]:
 
 def close_tree(pid: int) -> None:
     """Cierra un programa y todos los que haya abierto."""
-    k, parents, pending = _kernel32(), _parents(), [(pid, 0)]
+    parents, pending = _parents(), [(pid, 0)]
+    while pending and not WINDOWS:
+        current, opener_born = pending.pop()
+        seen = _look(current)
+        if seen and seen[2] >= opener_born:  # los numeros se reusan: uno mas viejo que quien lo habria abierto es otro programa
+            with contextlib.suppress(OSError):
+                os.kill(current, signal.SIGKILL)
+            _wait_exit(current, 3)
+            pending += [(child, seen[2]) for child, parent in parents.items() if parent == current and child != current]
+    k = _kernel32() if WINDOWS else None
     while pending:
         current, opener_born = pending.pop()
         handle = k.OpenProcess(0x101001, False, current)  # SYNCHRONIZE | QUERY_LIMITED_INFORMATION | TERMINATE
@@ -244,17 +285,29 @@ def close_tree(pid: int) -> None:
         k.CloseHandle(handle)
 
 
+def _program_of(pid: int) -> Path | None:
+    """El archivo de un programa abierto, si se puede saber."""
+    if not WINDOWS:
+        try:
+            return Path(os.readlink(f"/proc/{pid}/exe"))
+        except OSError:  # ya se cerro, o es de otro usuario
+            return None
+    k = _kernel32()
+    handle = k.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+    known = k.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size))
+    k.CloseHandle(handle)
+    return Path(name.value) if known else None
+
+
 def close_programs(folder: Path) -> None:
     """Cierra lo que haya quedado abierto de esta instalacion: si no, el servidor viejo seguiria atendiendo."""
-    k, root, mine = _kernel32(), folder.resolve(), {os.getpid(), os.getppid()}
+    root, mine = folder.resolve(), {os.getpid(), os.getppid()}
     for pid in _parents():
-        handle = None if pid in mine else k.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
-        if not handle:
-            continue
-        name, size = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
-        known = k.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size))
-        k.CloseHandle(handle)
-        if known and Path(name.value).is_relative_to(root):
+        program = None if pid in mine else _program_of(pid)
+        if program and program.is_relative_to(root):
             close_tree(pid)
 
 
@@ -284,7 +337,7 @@ def launch(folder: Path, work: Path, minimized: bool, target: Path | None = None
         script = place / "aplicar.py"
         shutil.copyfile(__file__, script)
         cmd = [python, "-I", str(script), "--folder", str(folder), "--work", str(place), "--pid", str(os.getpid())]
-        proc = subprocess.Popen(cmd + more, cwd=str(place), creationflags=NO_WINDOW, close_fds=True)
+        proc = subprocess.Popen(cmd + more, cwd=str(place), close_fds=True, **APART)
     except OSError as exc:
         note(work, f"no pude empezar: {exc}")
         return False
@@ -329,16 +382,23 @@ def _copy_all(files: list[Path], source: Path, target: Path) -> None:
         _rename(tmp, dst)
 
 
+def _words(file: Path) -> list[bytes] | None:
+    return file.read_bytes().split() if file.is_file() else None
+
+
 def _open_panel(folder: Path, minimized: bool) -> subprocess.Popen:
-    pythonw = folder / "venv" / "Scripts" / "pythonw.exe"
-    cmd = [str(pythonw) if pythonw.is_file() else sys.executable, str(folder / "panel_control.py")]
-    return subprocess.Popen(cmd + (["--minimized"] if minimized else []), cwd=str(folder), creationflags=NO_WINDOW, close_fds=True)
+    python = python_of(folder, window=True)
+    cmd = [str(python) if python.is_file() else sys.executable, str(folder / PROGRAM)]
+    return subprocess.Popen(cmd + (["--minimized"] if minimized else []), cwd=str(folder), close_fds=True, **APART)
 
 
 def _install_packages(folder: Path) -> None:
-    python = folder / "venv" / "Scripts" / "python.exe"
-    subprocess.run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(folder / "requirements.txt")],
-                   check=True, timeout=1800, creationflags=NO_WINDOW)
+    """Lo que la version nueva necesite y no este. En Linux tambien los programas que en Windows instala winget."""
+    python = str(python_of(folder))
+    cmd = [python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", str(folder / "requirements.txt")]
+    if not WINDOWS:
+        cmd = [python, str(folder / "instalar_linux.py"), "--completar"]
+    subprocess.run(cmd, check=True, timeout=1800, cwd=str(folder), creationflags=NO_WINDOW)
 
 
 def _wait_start(work: Path, version: str, panel: subprocess.Popen | None) -> bool:
@@ -387,8 +447,8 @@ def apply(folder: Path, work: Path, pid: int, minimized: bool) -> bool:
         _copy_all(existing, folder, old)
         (work / "arranco.txt").unlink(missing_ok=True)
         _write_json(work / "en_curso.json", {"version": version})
-        packages = Path("requirements.txt")
-        same = (old / packages).is_file() and (old / packages).read_bytes().split() == (new / packages).read_bytes().split()
+        needs = ["requirements.txt"] if WINDOWS else ["requirements.txt", "requirements-linux.txt", "instalar_linux.py"]
+        same = all(_words(old / f) == _words(new / f) for f in needs)
         _copy_all(files, new, folder)
         if not same:  # casi nunca cambian
             _install_packages(folder)
@@ -429,7 +489,7 @@ def move(folder: Path, target: Path, work: Path, pid: int, minimized: bool) -> b
     try:
         _rename(folder, target)
         where = target
-        subprocess.run([str(target / "venv" / "Scripts" / "python.exe"), "-c", CATCH_UP], cwd=str(target), check=True, timeout=120,
+        subprocess.run([str(python_of(target)), "-c", CATCH_UP], cwd=str(target), check=True, timeout=120,
                        capture_output=True, creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as exc:
         why = str(exc)

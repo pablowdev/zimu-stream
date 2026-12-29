@@ -10,30 +10,58 @@ Que subtitulos se traducen y donde se guardan lo decide server.py.
 Prueba a mano:  venv\\Scripts\\python.exe traductor.py <carpeta de modelos> [es|en]  < renglones.txt
 """
 import ctypes
+import glob
 import hashlib
-import json
 import os
+import platform
 import re
 import secrets
 import shutil
 import socket
 import subprocess
 import sys
+import sysconfig
+import tarfile
 import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import requests
 
 import idiomas
+import linux
 
 GB = 1024 ** 3
+WINDOWS = os.name == "nt"
 # El programa que hace andar los modelos (llama.cpp, licencia MIT). Usa cualquier placa de video por Vulkan, o el procesador.
-MOTOR = {
-    "carpeta": "motor-b13368",
-    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-x64.zip",
-    "sha256": "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07",
+MOTORES = {  # sistema y procesador: (archivo, sha256)
+    "Windows AMD64": ("win-vulkan-x64.zip", "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07"),
+    "Linux x86_64": ("ubuntu-vulkan-x64.tar.gz", "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5"),
+    "Linux aarch64": ("ubuntu-vulkan-arm64.tar.gz", "fc115b1915440b027e787cbeb323afca71c79f461ac3e264f0df744b0c4f31be"),
+}
+MOTORES["Windows ARM64"] = MOTORES["Windows AMD64"]  # Windows lo hace andar igual
+
+
+def motor_para(sistema, procesador):
+    archivo, sha256 = MOTORES.get(f"{sistema} {procesador}") or (None, None)
+    return archivo and {
+        "carpeta": "motor-b13368", "programa": "llama-server.exe" if sistema == "Windows" else "llama-server",
+        "url": f"https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-{archivo}", "sha256": sha256,
+    }
+
+
+MOTOR = motor_para("Windows" if WINDOWS else platform.system(), platform.machine() or "AMD64")
+# El de Linux pide OpenSSL 3 para abrir, aunque aca no lo use (habla solo con esta PC), y los Linux mas nuevos ya traen el 4.  Sale de un
+# paquete de Python que lo trae adentro: (de donde, sha256).
+CON_OPENSSL = {
+    "x86_64": ("https://files.pythonhosted.org/packages/bd/e5/1ec6565ce3d36b7395be32b586bf83db3a3d0c544d71a5e0f127b0148f32/"
+               "psycopg_binary-3.3.11-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+               "d641d30966b584e9569cb9b05caa15d00d5555e976adef2235e6cbd3f4b573ee"),
+    "aarch64": ("https://files.pythonhosted.org/packages/3e/80/32813eced2ac2d29f37a9409c7c2cfe6c75c25729103abed7d13e17a9f6d/"
+                "psycopg_binary-3.3.11-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+                "5bdf244a0d35ab4cf7b2223e5acacd787092bd6648faf90f2c0f256eb70e4abe"),
 }
 # De mejor a peor. Los dos estan hechos solo para traducir (licencia Apache 2.0): asi salen mejor que uno general del mismo tamano.
 # `placa` y `memoria`: lo que hace falta para que ande bien, en GB. Como se eligieron: docs/PROYECTO.md, "Traduccion con IA".
@@ -68,6 +96,8 @@ HAN = re.compile(r"[㐀-鿿]")
 
 def memoria_de_video():
     """GB propios de la mejor placa de video. Las integradas al procesador no tienen."""
+    if not WINDOWS:
+        return linux.video_memory()
     mejor = 0
     try:
         import winreg
@@ -87,6 +117,9 @@ def memoria_de_video():
 
 def memoria():
     """GB de memoria de la PC."""
+    if not WINDOWS:
+        return linux.memory()
+
     class Estado(ctypes.Structure):
         _fields_ = [("largo", ctypes.c_ulong), ("uso", ctypes.c_ulong)] + [(f"m{i}", ctypes.c_ulonglong) for i in range(7)]
 
@@ -101,13 +134,17 @@ def memoria():
 
 def elegir(placa=None, ram=None):
     """El mejor modelo que anda bien en esta PC, o None si conviene quedarse con el traductor basico."""
+    if not MOTOR:  # un procesador para el que no hay motor hecho
+        return None
     placa = memoria_de_video() if placa is None else placa
     ram = memoria() if ram is None else ram
     return next((k for k, m in MODELOS.items() if placa >= m["placa"] and ram >= m["memoria"]), None)
 
 
 def conexion_medida():
-    """True si Windows tiene marcada la conexion como de uso medido (datos del celular, por ejemplo)."""
+    """True si el sistema tiene marcada la conexion como de uso medido (datos del celular, por ejemplo)."""
+    if not WINDOWS:
+        return linux.metered_connection()
     ps = ("[void][Windows.Networking.Connectivity.NetworkInformation,Windows.Networking.Connectivity,ContentType=WindowsRuntime];"
           "[Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile().GetConnectionCost().NetworkCostType")
     try:
@@ -123,14 +160,21 @@ SIN_APURO = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)  # que la PC s
 
 def con_bateria():
     """True si es una notebook desenchufada: traducir es trabajo pesado y puede esperar."""
-    if os.name != "nt":
-        return False
+    if not WINDOWS:
+        return linux.on_battery()
     b = ctypes.create_string_buffer(12)  # SYSTEM_POWER_STATUS: el primer byte dice si esta enchufada (0 = no)
     return bool(ctypes.windll.kernel32.GetSystemPowerStatus(b)) and b.raw[0] == 0
 
 
 def _atar(proc):
     """Que el motor se cierre si se cierra Zimu Stream, aunque sea de golpe: suelto dejaria ocupada la placa de video."""
+    if not WINDOWS:
+        try:
+            os.setpriority(os.PRIO_PROCESS, proc.pid, 5)  # como SIN_APURO
+        except OSError:
+            pass
+        return linux.Leash(proc)
+
     class Basico(ctypes.Structure):
         _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("limites", ctypes.c_uint32), ("c", ctypes.c_size_t), ("d", ctypes.c_size_t),
                     ("e", ctypes.c_uint32), ("f", ctypes.c_size_t), ("g", ctypes.c_uint32), ("h", ctypes.c_uint32)]
@@ -199,6 +243,24 @@ def bajar(url, destino, sha256, avance=lambda hecho, total: None, seguir=lambda:
     os.replace(parcial, destino)
 
 
+def desempacar(paquete, destino, programa):
+    """Deja en `destino` la carpeta del paquete donde esta el programa: en algunos viene adentro de otra."""
+    tmp = destino + ".tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    if zipfile.is_zipfile(paquete):
+        with zipfile.ZipFile(paquete) as z:
+            z.extractall(tmp)
+    else:
+        with tarfile.open(paquete) as t:
+            t.extractall(tmp, filter="data")
+    aca = next((c for c, _, archivos in os.walk(tmp) if programa in archivos), None)
+    if not aca:
+        raise OSError(f"el paquete no trae {programa}")
+    shutil.rmtree(destino, ignore_errors=True)
+    os.replace(aca, destino)
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 class Traductor:
     def __init__(self, carpeta, log=print, modelo=None):
         self.carpeta, self.log = carpeta, log
@@ -206,6 +268,7 @@ class Traductor:
         self._proc = self._trabajo = None
         self._url = self._clave = ""
         self._no_hasta = 0.0
+        self.no_abre = False  # el motor no es para este sistema
         self._turno = threading.Lock()
         self.bajada = {}  # {"hecho", "total"} mientras baja
 
@@ -218,7 +281,7 @@ class Traductor:
 
     @property
     def motor(self):
-        return os.path.join(self.carpeta, MOTOR["carpeta"], "llama-server.exe")
+        return os.path.join(self.carpeta, MOTOR["carpeta"], MOTOR["programa"])
 
     def archivo(self):
         return os.path.join(self.carpeta, self.modelo["archivo"]) if self.modelo else ""
@@ -244,14 +307,13 @@ class Traductor:
             return False
         try:
             if not os.path.exists(self.motor):
-                zip_, dest = os.path.join(self.carpeta, "motor.zip"), os.path.dirname(self.motor)
+                zip_ = os.path.join(self.carpeta, "motor.zip")
                 bajar(MOTOR["url"], zip_, MOTOR["sha256"], seguir=seguir)
-                shutil.rmtree(dest + ".tmp", ignore_errors=True)
-                with zipfile.ZipFile(zip_) as z:
-                    z.extractall(dest + ".tmp")
-                shutil.rmtree(dest, ignore_errors=True)
-                os.replace(dest + ".tmp", dest)
+                desempacar(zip_, os.path.dirname(self.motor), MOTOR["programa"])
                 os.remove(zip_)
+            if not WINDOWS and not self._abre() and not self._completar(seguir):
+                self._modelo, self.no_abre = "", True
+                raise NoArranca("no es para este Linux; me quedo con el traductor basico")
             if not self.bajado():
                 m = self.modelo
                 avance = lambda hecho, total: self.bajada.update(hecho=hecho, total=total)
@@ -261,6 +323,47 @@ class Traductor:
             return False
         finally:
             self.bajada = {}
+
+    def _abre(self):
+        """Si el motor anda en este Linux: se mira antes de bajar el modelo, que es lo que pesa."""
+        try:
+            return subprocess.run([self.motor, "--version"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def _completar(self, seguir=lambda: True):
+        """Le pone al lado las bibliotecas que pide y este Linux no trae. True si con eso abre; en uno de antes de 2022 no hay caso."""
+        aca, mirar = os.path.dirname(self.motor), {**os.environ, "LD_TRACE_LOADED_OBJECTS": "1"}  # no lo prende: dice que encuentra y que no
+        try:
+            dijo = subprocess.run([self.motor], env=mirar, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  timeout=60).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError) as e:
+            dijo = repr(e)
+        faltan = set(re.findall(r"^\s*(\S+) => not found", dijo, re.M))
+        openssl = CON_OPENSSL.get(platform.machine())
+        if "(required by" in dijo or not faltan or not faltan <= {"libgomp.so.1", "libssl.so.3", "libcrypto.so.3"} or not openssl:
+            self.log("IA: el motor no abre en este Linux:", (re.findall(r"version .*? not found", dijo) or sorted(faltan) or [dijo.strip()[-200:]])[0])
+            return False
+        if "libgomp.so.1" in faltan:  # viene con el traductor rapido
+            suyas = glob.glob(os.path.join(sysconfig.get_paths()["platlib"], "*.libs", "libgomp-*"))
+            if suyas:
+                shutil.copyfile(suyas[0], os.path.join(aca, "libgomp.so.1"))
+        if faltan - {"libgomp.so.1"}:
+            paquete = os.path.join(self.carpeta, "openssl.zip")
+            bajar(openssl[0], paquete, openssl[1], seguir=seguir)
+            with zipfile.ZipFile(paquete) as z:
+                for dentro in z.namelist():
+                    m = re.fullmatch(r"[^/]+/(lib(?:ssl|crypto))-\w+\.so\.3", dentro)
+                    if m:  # con su nombre, que es como se buscan entre ellas, y con el que busca el motor
+                        suya, pedida = os.path.join(aca, os.path.basename(dentro)), os.path.join(aca, m[1] + ".so.3")
+                        for viejo in (suya, pedida):
+                            if os.path.exists(viejo):
+                                os.remove(viejo)
+                        Path(suya).write_bytes(z.read(dentro))
+                        os.link(suya, pedida)
+            os.remove(paquete)
+        return self._abre()
 
     # ---------------------------------------------------------------- prenderlo y apagarlo
     def abierto(self):
@@ -300,6 +403,8 @@ class Traductor:
             if self._proc is not p:  # lo cerraron mientras arrancaba
                 raise Pausa()
             self.cerrar()
+        if not WINDOWS and not self._abre() and self._completar():  # se actualizo el sistema y ya no trae lo que el motor pedia
+            return self._prender()
         if chico:
             self._no_hasta = time.time() + 6 * 3600
         else:
@@ -315,6 +420,8 @@ class Traductor:
                 p.wait(15)
             except (OSError, subprocess.SubprocessError):
                 pass
+            if isinstance(self._trabajo, linux.Leash):
+                self._trabajo.release()
 
     # ---------------------------------------------------------------- traducir
     def _pedir(self, texto, maximo):

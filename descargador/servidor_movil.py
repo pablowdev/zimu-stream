@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlparse
 import descargador_youtube as core
 import subtitulos_helper
 
+import linux  # despues de `core`, que agrega la carpeta del programa
+
 HOST = os.environ.get("ZIMU_DL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("ZIMU_DL_PORT", "8766"))
 USER_HOME = Path.home().resolve()
@@ -54,6 +56,8 @@ def is_path_allowed(target: Path) -> bool:
 def get_local_ips() -> list[tuple[str, str]]:
     """Return list of (label, ip) for LAN and Tailscale interfaces."""
     results: list[tuple[str, str]] = []
+    if os.name != "nt":
+        return [("Red local", ip) for ip in sorted(linux.addresses())] or [("Local", "127.0.0.1")]
     try:
         out = subprocess.check_output(
             [
@@ -67,7 +71,7 @@ def get_local_ips() -> list[tuple[str, str]]:
             text=True,
             encoding="utf-8",
             errors="replace",
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=5,
         )
         for line in out.splitlines():
@@ -312,7 +316,7 @@ class DownloadManager:
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
                     env=env,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
                 with self.lock:
                     self.current_proc = proc

@@ -24,6 +24,7 @@ import collections
 import contextlib
 import functools
 import gc
+import glob
 import hashlib
 import html
 import itertools
@@ -47,6 +48,7 @@ import copias
 import enlaces
 import instalado
 import lectura
+import linux
 import propios
 import teles
 import temas
@@ -70,7 +72,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.4.0"
+VERSION = "3.5.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 
@@ -241,7 +243,7 @@ def klock(key):
 
 
 # ---------------------------------------------------------------- traduccion, pinyin
-ARGOS_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "argos-translate", "packages")
+ARGOS_DIR = os.path.join(os.path.expanduser("~"), ".local", "share", "argos-translate", "packages") if os.name == "nt" else os.path.join(RECURSOS, "models", "argos")
 
 
 class Model:
@@ -1294,7 +1296,7 @@ def ia_preparar():
     if not ia_activa():
         return state("apagada")
     if not ia.modelo:
-        return state("basica")
+        return state("error" if ia.no_abre else "basica")
     if ia.bajado():
         state("lista" if ia.listo() else "error")
         return ia.listo()
@@ -1486,7 +1488,12 @@ def unmask_machine(d):
 
 
 # ---------------------------------------------------------------- Anki
-ANKI_PY = os.path.join(os.environ.get("LOCALAPPDATA", ""), "AnkiProgramFiles", ".venv", "Scripts", "python.exe")
+if os.name == "nt":
+    ANKI_PY = os.path.join(os.environ.get("LOCALAPPDATA", ""), "AnkiProgramFiles", ".venv", "Scripts", "python.exe")
+    ANKI_BASE = os.path.join(os.environ.get("APPDATA", ""), "Anki2")
+else:
+    ANKI_PY = str(linux.data_home() / "AnkiProgramFiles" / ".venv" / "bin" / "python")
+    ANKI_BASE = str(linux.data_home() / "Anki2")
 PENDING = os.path.join(ANKI_DIR, "pendientes.json")
 DONE = os.path.join(ANKI_DIR, "hechos.json")
 _anki_lock = threading.Lock()
@@ -1495,7 +1502,7 @@ _hsk = {}
 
 
 def anki_collection(conf):
-    return os.environ.get("ANKI_COL") or os.path.join(os.environ.get("APPDATA", ""), "Anki2", conf["perfil"], "collection.anki2")
+    return os.environ.get("ANKI_COL") or os.path.join(ANKI_BASE, conf["perfil"], "collection.anki2")
 
 
 def hsk_table():
@@ -1756,6 +1763,8 @@ def build_job(kind, vid, i, conf):
 
 def anki_open():
     """True si Anki esta abierto (en ese caso no se toca la coleccion)."""
+    if os.name != "nt":
+        return linux.running(r"AnkiProgramFiles|(^|/)anki( |$)")
     ps = ("Get-Process | Where-Object { $_.Path -like '*AnkiProgramFiles*' -or $_.Path -like '*\\Programs\\Anki\\*' }"
           " | Measure-Object | Select-Object -ExpandProperty Count")
     try:
@@ -2444,6 +2453,7 @@ def yt_format(vid, path):
 def yt_ready(vid, d):
     yt_update(vid, estado="listo", habla=d.get("habla", "zh"), subs_de=d.get("subs_de") or "", origen_chino=SUBS_DE.get(d.get("subs_de"), ""),
               lineas_es=d["es_info"]["lineas"])
+    _ia_wake.set()  # recien ahora: busca entre los que ya estan listos
 
 
 def yt_process_local(vid):
@@ -2507,9 +2517,19 @@ def yt_fetch_track(info, key):
 
 
 def _cuda_dlls():
-    """Las DLL de CUDA vienen en los paquetes nvidia-* de pip: hay que avisarle a Windows donde estan."""
+    """Lo de CUDA viene en los paquetes nvidia-* de pip. A Windows hay que avisarle donde esta; en Linux, dejarlo cargado."""
     import importlib.util
 
+    if os.name != "nt":
+        import ctypes
+
+        for pkg in ("nvidia.cublas", "nvidia.cudnn"):
+            spec = importlib.util.find_spec("nvidia") and importlib.util.find_spec(pkg)
+            for base in (spec.submodule_search_locations if spec else None) or []:
+                for lib in sorted(glob.glob(os.path.join(base, "lib", "*.so.*")), key=len):  # las que usan las otras tienen el nombre mas corto
+                    with contextlib.suppress(OSError):
+                        ctypes.CDLL(lib, mode=ctypes.RTLD_GLOBAL)
+        return
     for pkg in ("nvidia.cublas", "nvidia.cudnn"):
         spec = importlib.util.find_spec(pkg)
         for base in (spec.submodule_search_locations if spec else None) or []:
@@ -2664,7 +2684,6 @@ def yt_build_data(vid, info, files=None):
     d = d or yt_in_chinese(vid, info, files, path, tell)
     write_json(yt_data_path(vid), d)
     _avance.pop(vid, None)
-    _ia_wake.set()
     log(f"Subtítulos de {vid}: {d.get('habla', 'zh')}, de {d['subs_de']}, {len(d['cues'])} líneas, español {d['es_info']['lineas']} ({time.time() - t0:.0f}s)")
     return d
 
@@ -3313,7 +3332,7 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         line = fmt % args
         # cada salto del video es un pedido: no ensuciar el registro
-        if any(x in line for x in ("/youtube/video/", "/copia/", "/youtube/icono", "/youtube/miniatura", "GET /estado ", "GET /api/web/overview ", "GET /api/web/auth/status ", "GET /api/web/local/", "GET /api/web/teles ", "POST /api/web/vistos ")):
+        if any(x in line for x in ("/youtube/video/", "/copia/", "/youtube/icono", "/youtube/miniatura", "GET /estado ", "GET /api/web/overview ", "GET /api/web/auth/status ", "GET /api/web/local/", "POST /api/web/local/programa", "GET /api/web/teles ", "POST /api/web/vistos ")):
             return
         line = re.sub(r"(/t/|[?&]k=)[A-Za-z0-9_-]{12,64}", r"\1***", line)  # la clave no queda escrita en el registro
         headers = getattr(self, "headers", None)  # todavia no estan si lo que llego no se entiende
@@ -3374,7 +3393,7 @@ if __name__ == "__main__":
     else:
         for _s in (sys.stdout, sys.stderr):
             try:
-                _s.reconfigure(encoding="utf-8", errors="replace")
+                _s.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)  # en Linux va a un archivo
             except Exception:
                 pass
     cfg()

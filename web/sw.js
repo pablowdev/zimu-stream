@@ -1,16 +1,16 @@
 /* Service Worker de Zimu Stream — permite abrir la app y ver tus videos guardados sin conexion. */
-const CACHE_NAME = "zimu-33";
+const CACHE_NAME = "zimu-34";
 const APP_SHELL = [
   "/app/",
-  "/app/styles.css?v=33",
-  "/app/tema.js?v=33",
-  "/app/offline.js?v=33",
-  "/app/app.js?v=33",
-  "/app/ajustes.js?v=33",
-  "/app/enlaces.js?v=33",
-  "/app/buscador.js?v=33",
-  "/app/formatos.js?v=33",
-  "/app/vistos.js?v=33",
+  "/app/styles.css?v=34",
+  "/app/tema.js?v=34",
+  "/app/offline.js?v=34",
+  "/app/app.js?v=34",
+  "/app/ajustes.js?v=34",
+  "/app/enlaces.js?v=34",
+  "/app/buscador.js?v=34",
+  "/app/formatos.js?v=34",
+  "/app/vistos.js?v=34",
   "/app/mandarin-dict.json?v=2",
   "/youtube/icono-192.png?v=2",
   "/youtube/icono-512.png?v=2",

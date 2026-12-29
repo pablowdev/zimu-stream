@@ -13,6 +13,10 @@ youtube/miniaturas/
 youtube/videos.json
 youtube/vistos.json
 venv/
+python/
+ventana/
+actualizacion/
+.instalar.*
 models/
 herramientas/
 dist/

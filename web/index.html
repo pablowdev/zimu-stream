@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#262624">
-  <script src="/app/tema.js?v=33"></script>
+  <script src="/app/tema.js?v=34"></script>
   <title>Zimu Stream</title>
   <link rel="manifest" href="/youtube/app.webmanifest">
   <link rel="icon" href="/youtube/icono-192.png?v=2" type="image/png">
-  <link rel="stylesheet" href="/app/styles.css?v=33">
+  <link rel="stylesheet" href="/app/styles.css?v=34">
 </head>
 <body>
   <!-- ==================== PANTALLA DE ACCESO CON CLAVE ==================== -->
@@ -193,7 +193,7 @@
               <button type="button" class="btn btn-subtle btn-xs" id="fontUpBtn">A+</button>
               <button type="button" class="btn btn-subtle btn-xs active-toggle solo-chino" id="toggleColorsBtn" data-i18n="colorsBtn">Colores</button>
               <button type="button" class="btn btn-subtle btn-xs" id="overlayPosBtn" data-i18n-title="posBtnTitle">⬇ Abajo</button>
-              <button type="button" class="btn btn-subtle btn-xs" id="fullscreenBtn" data-i18n-title="fullscreenTitle">⛶ <span data-i18n="fullscreenShort">Completa</span></button>
+              <button type="button" class="btn btn-subtle btn-xs" id="fullscreenBtn" data-i18n-title="fullscreenTitle"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg> <span data-i18n="fullscreenShort">Completa</span></button>
             </div>
           </div>
 
@@ -483,9 +483,13 @@
                 <input type="checkbox" class="switch" id="awakeToggle">
               </label>
               <label class="setting-row">
-                <div class="grow"><strong data-i18n="startTitle">Abrir Zimu Stream al prender la PC</strong><p class="muted small" data-i18n="startHelp">Queda en segundo plano, con su ícono al lado del reloj.</p></div>
+                <div class="grow"><strong data-i18n="startTitle">Abrir Zimu Stream al prender la PC</strong><p class="muted small" data-i18n="startHelp" id="startHelpText">Queda en segundo plano, con su ícono al lado del reloj.</p></div>
                 <input type="checkbox" class="switch" id="startToggle">
               </label>
+              <div class="setting-row" id="quitRow" style="display:none;">
+                <div class="grow"><strong data-i18n="quitTitle">Cerrar Zimu Stream del todo</strong><p class="muted small" data-i18n="quitHelp">El celular y la tele no ven tus videos hasta que lo vuelvas a abrir.</p></div>
+                <button type="button" class="btn btn-subtle btn-sm" id="quitBtn" data-i18n="quitBtn">Cerrar</button>
+              </div>
               <div class="setting-row">
                 <div class="grow"><strong id="versionText"></strong><p class="muted small" id="versionHelp"></p></div>
                 <button type="button" class="btn btn-primary btn-sm" id="updateBtn" data-i18n="updateBtn" style="display:none;">Actualizar ahora</button>
@@ -568,12 +572,12 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/app/offline.js?v=33"></script>
-  <script src="/app/enlaces.js?v=33"></script>
-  <script src="/app/buscador.js?v=33"></script>
-  <script src="/app/formatos.js?v=33"></script>
-  <script src="/app/vistos.js?v=33"></script>
-  <script src="/app/ajustes.js?v=33"></script>
-  <script src="/app/app.js?v=33"></script>
+  <script src="/app/offline.js?v=34"></script>
+  <script src="/app/enlaces.js?v=34"></script>
+  <script src="/app/buscador.js?v=34"></script>
+  <script src="/app/formatos.js?v=34"></script>
+  <script src="/app/vistos.js?v=34"></script>
+  <script src="/app/ajustes.js?v=34"></script>
+  <script src="/app/app.js?v=34"></script>
 </body>
 </html>

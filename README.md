@@ -6,7 +6,7 @@
 
 YouTube and Bilibili videos, movies and series, with Chinese, pinyin and English or Spanish subtitles at once. Tap a word to see what it means, and take each video's words to Anki. On your PC, your phone and your TV. It's free and you don't need an account.
 
-**[Website](https://zimu.stream/en/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Android](https://zimu.stream/android)** · **Android TV:** open the “Downloader” app on your TV and type `zimu.stream/tv`
+**[Website](https://zimu.stream/en/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Linux](#linux)** · **[Android](https://zimu.stream/android)** · **Android TV:** open the “Downloader” app on your TV and type `zimu.stream/tv`
 
 - **Three subtitles at once:** simplified Chinese, pinyin with a color for each tone, and English or Spanish. Hide the ones you no longer need. If the video has no Chinese subtitles, your PC listens to it and writes them.
 - **Every word explained:** how it's read, what it means and its HSK level, and flashcards to review it, in the app or in Anki.
@@ -23,7 +23,7 @@ YouTube and Bilibili videos, movies and series, with Chinese, pinyin and English
 
 Videos de YouTube y Bilibili, películas y series, con los subtítulos en chino, pinyin y español o inglés a la vez. Tocás una palabra y ves qué significa, y las de cada video se hacen tarjetas para Anki. En la PC, el celular y la tele. Es gratis y no hace falta crear una cuenta.
 
-**[Página](https://zimu.stream/es/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Android](https://zimu.stream/android)** · **Android TV:** en la tele, abrí la app «Downloader» y escribí `zimu.stream/tv`
+**[Página](https://zimu.stream/es/)** · **[Windows 10/11](https://zimu.stream/windows)** · **[Linux](#linux)** · **[Android](https://zimu.stream/android)** · **Android TV:** en la tele, abrí la app «Downloader» y escribí `zimu.stream/tv`
 
 - **Tres subtítulos a la vez:** chino simplificado, pinyin con un color para cada tono y español o inglés. Escondés los que ya no necesitás. Si el video no los tiene en chino, tu PC lo escucha y los escribe.
 - **Cada palabra, explicada:** cómo se lee, qué significa y su nivel de HSK, y tarjetas para repasarla, en la app o en Anki.
@@ -36,6 +36,14 @@ Videos de YouTube y Bilibili, películas y series, con los subtítulos en chino,
 
 1. Descargá y abrí **`Zimu-Stream-Setup.exe`** y tocá **«Instalar Zimu Stream»**. / Download and open it, then click **Install Zimu Stream**.
 2. Abrí **Zimu Stream** desde el Escritorio. / Open **Zimu Stream** from your Desktop.
+
+## Linux
+
+```sh
+curl -fsSL https://zimu.stream/linux | sh
+```
+
+Se instala en tu carpeta personal, sin permisos de administrador. / It installs in your home folder, with no admin rights.
 
 ## Créditos y licencias / Credits
 

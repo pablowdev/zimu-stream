@@ -13,7 +13,9 @@ import uuid
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-sys.path.append(str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT))
+import actualizador  # noqa: E402
 import instalado  # noqa: E402
 import subtitulos_helper  # noqa: E402
 
@@ -172,6 +174,9 @@ def build_augmented_env() -> dict:
                             for match in pkg_dir.rglob(exe_name):
                                 extra_dirs.append(str(match.parent))
 
+    if os.name != "nt":  # lo que puso el instalador (instalar_linux.py)
+        extra_dirs += [str(d) for d in (ROOT / "venv" / "bin", ROOT / "herramientas") if d.is_dir()]
+
     current_path = env.get("PATH", "")
     existing = {p.lower() for p in current_path.split(os.pathsep) if p}
     additions = [d for d in dict.fromkeys(extra_dirs) if d.lower() not in existing]
@@ -248,12 +253,15 @@ def format_quality_log(info: dict | None) -> str | None:
 
 
 def kill_process_tree(proc: subprocess.Popen) -> None:
+    if os.name != "nt":
+        actualizador.close_tree(proc.pid)
+        return
     try:
         subprocess.run(
             ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=5,
         )
     except Exception:
@@ -534,7 +542,7 @@ class YouTubeDownloaderApp:
         folder = self.output_dir_var.get().strip() or DEFAULT_OUTPUT_DIR
         try:
             os.makedirs(folder, exist_ok=True)
-            os.startfile(folder)
+            os.startfile(folder) if os.name == "nt" else subprocess.Popen(["xdg-open", folder])
         except Exception as exc:
             messagebox.showerror("Error", f"No se pudo abrir la carpeta:\n{exc}")
 
@@ -752,7 +760,7 @@ class YouTubeDownloaderApp:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 env=self.env,
-                creationflags=subprocess.CREATE_NO_WINDOW,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             self.process = proc
 

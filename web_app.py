@@ -28,6 +28,7 @@ import requests
 
 import buscador
 import idiomas
+import puente
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -526,7 +527,8 @@ def prepare_and_authorize(handler, srv, path):
 
     if path in PUBLIC_PATHS:
         return path
-    if path in ("/estado", "/api/web/local/pairing-token", "/api/web/local/renew-key") and not is_remote_request(handler):
+    if (path in ("/estado", "/api/web/local/pairing-token", "/api/web/local/renew-key") or path.startswith("/api/web/local/programa")) \
+            and not is_remote_request(handler):
         return path
 
     ok, _via = check_auth(handler, srv)
@@ -817,7 +819,7 @@ def _stremio_install_page(srv, base, is_remote=False):
     return f"""<!doctype html><html lang="{srv.idioma()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#262624">
-<script src="/app/tema.js?v=33"></script>
+<script src="/app/tema.js?v=34"></script>
 <title>{esc(says["title"])}</title>
 <style>
 :root{{--bg:#262624;--card:#30302e;--tag:#3a3a37;--line:rgba(245,240,225,.14);--text:#f5f3ec;--muted:#b8b4a8;--accent:#c44e3c;--over:#cb5644;--mark:#f09a83;--warn:#e3bb6b;color-scheme:dark}}
@@ -965,7 +967,7 @@ def overview_data(srv, base, is_remote=False):
     folder_display = srv.local_folder()
     if is_remote:  # desde afuera, sin la ruta completa de la PC
         parent, name = os.path.split(folder_display.rstrip("\\/"))
-        folder_display = f"Videos\\{name}" if os.path.basename(parent) == "Videos" else name
+        folder_display = os.path.join("Videos", name) if os.path.basename(parent) == "Videos" else name
     return {
         "version": srv.VERSION,
         "base_url": base,
@@ -1439,6 +1441,21 @@ def _send_file_download(handler, path, filename, ctype):
                 break
 
 
+PUENTE = puente.Puente()  # entre la pagina y el programa de Linux
+
+
+def _con_programa(handler, metodo, path, dato):
+    if is_remote_request(handler):
+        handler.send(403, '{"error":"Solo disponible desde esta PC"}')
+        return True
+    try:
+        codigo, res = puente.pedido(PUENTE, metodo, path.removeprefix("/api/web/local/programa").strip("/"), dato)
+    except (ValueError, TypeError):
+        codigo, res = 400, {"error": "pedido invalido"}
+    handler.send(codigo, json.dumps(res, ensure_ascii=False))
+    return True
+
+
 def handle_get(handler, srv, path):
     """Atiende /app/*, /youtube/ (UI unificada) y /api/web/*. Devuelve True si manejo la ruta."""
     parsed = urllib.parse.urlsplit(handler.path)
@@ -1495,6 +1512,9 @@ def handle_get(handler, srv, path):
             srv._cfg["mtime"] = -1.0
         handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"], "addon": ensure_addon_address(srv.DATOS)})
         return True
+
+    if path.startswith("/api/web/local/programa"):
+        return _con_programa(handler, "GET", path, {k: v[0] for k, v in query.items()})
 
     if path == "/api/web/teles" and not getattr(handler, "tele", False):
         handler.send_json(srv.TELES.estado() if srv.TELES else {"teles": [], "nuevas": []})
@@ -1685,6 +1705,9 @@ def handle_post(handler, srv, path):
             srv._cfg["mtime"] = -1.0
         handler.send_json({"ok": True, "token": seg["token_stremio"], "tele": seg["clave_tele"], "addon": ensure_addon_address(srv.DATOS)})
         return True
+
+    if path.startswith("/api/web/local/programa"):
+        return _con_programa(handler, "POST", path, body)
 
     if path == "/api/web/local/renew-key":
         if is_remote_request(handler):

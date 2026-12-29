@@ -1853,7 +1853,7 @@
 
     const c = cues[idx];
     const [big, pinyin, below] = cueLines(c);
-    $("cueCounter").textContent = t("lineOf", idx + 1, cues.length, fmtDur(c.a / 1000)) + more;
+    $("cueCounter").textContent = t("lineOf", idx + 1, cues.length, fmtDur(c.a / 1000) || "0:00") + more;
     for (const where of ["stage", "ov"]) {
       $(`${where}Zh`).textContent = big;
       $(`${where}Py`).innerHTML = pinyin;

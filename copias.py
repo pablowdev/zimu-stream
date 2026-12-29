@@ -42,6 +42,7 @@ class Copias:
     def __init__(self, carpeta, log):
         self.carpeta, self._log = carpeta, log
         self._candado, self._de_a_una = threading.Lock(), threading.Lock()
+        self._ayuda = ["-hwaccel", "auto"]  # que la placa de video tambien lea el original
         self._haciendo, self._fallo = {}, {}  # (video, cual) -> la parte que lleva, de 0 a 1; por que no se pudo
         os.makedirs(carpeta, exist_ok=True)
         for x in os.listdir(carpeta):  # quedo por la mitad
@@ -119,14 +120,22 @@ class Copias:
             yield [*pistas, "-vf", filtros, "-c:v", codec, *opciones, *voz]
 
     def _correr(self, path, como, salida, dura, clave):
-        p = subprocess.Popen([fuente._programa("ffmpeg"), "-nostdin", "-v", "error", "-y", "-hwaccel", "auto", "-fflags", "+genpts", "-i", path, *como,
+        p = subprocess.Popen([fuente._programa("ffmpeg"), "-nostdin", "-v", "error", "-y", *self._ayuda, "-fflags", "+genpts", "-i", path, *como,
                               "-max_muxing_queue_size", "4096", "-movflags", "+faststart", "-progress", "pipe:1", "-f", "mp4", salida],
-                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, creationflags=fuente.SIN_VENTANA | DE_FONDO)
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=fuente.SIN_VENTANA | DE_FONDO)
+        dijo = ""
         for linea in p.stdout:
             m = re.match(r"out_time_us=(\d+)", linea)
             if m and dura:
                 self._haciendo[clave] = max(self._haciendo.get(clave, 0), min(1.0, int(m[1]) / 1e6 / dura))
-        return p.wait() == 0
+            elif linea.strip() and not re.match(r"\w+=", linea):
+                dijo = linea.strip()
+        if p.wait() < 0 and self._ayuda:  # en Linux, si falta la biblioteca de alguna placa, ffmpeg no sigue sin ella: se corta
+            self._ayuda = []
+            return self._correr(path, como, salida, dura, clave)
+        if p.returncode and como[como.index("-c:v") + 1] in ("copy", CON_QUE[-1][0]):  # que esta PC no tenga cierta placa no es un error
+            self._log(f"Copia {clave[1]} de {clave[0]}: ffmpeg dijo: {dijo[:300]}")
+        return p.returncode == 0
 
     def limpiar(self, videos):
         """videos: {id: archivo} de los que siguen en la lista."""
