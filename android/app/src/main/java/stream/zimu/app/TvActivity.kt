@@ -115,6 +115,7 @@ class TvActivity : AppCompatActivity() {
         link = TvLink(book.tvId, tvName(), book.token, book) { runOnUiThread { paint() } }.also { it.open() }
         repaint.run()
         AppUpdater.onOpen(this)
+        Uso.onOpen(applicationContext, "tele", book::mayReportUse) { player.isPlaying }
     }
 
     override fun onStop() {
@@ -126,6 +127,7 @@ class TvActivity : AppCompatActivity() {
         link = null
         wifiLock?.release()
         AppUpdater.onLeave(applicationContext)
+        Uso.onLeave()
     }
 
     override fun onDestroy() {
@@ -181,6 +183,10 @@ class TvActivity : AppCompatActivity() {
         @JavascriptInterface fun actualizar() = runOnUiThread { AppUpdater.update(this@TvActivity) }
         @JavascriptInterface fun escribir(title: String) = runOnUiThread { askText(title) }
         @JavascriptInterface fun salir() = runOnUiThread { finish() }
+
+        /** Si la PC avisa que alguien usa Zimu Stream: la tele hace lo mismo que ella. */
+        @JavascriptInterface fun avisaUso(yes: Boolean) { book.pcReportsUse = yes }
+
         @JavascriptInterface fun tema(name: String) {
             Tema(this@TvActivity).keep(name)
             runOnUiThread { colorWaiting() }
@@ -209,6 +215,7 @@ class TvActivity : AppCompatActivity() {
 
     // ---- El control remoto
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) Uso.touched()
         val key = KEYS[event.keyCode]
         if (key == null || waiting.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) {
@@ -351,6 +358,13 @@ private class PcBook(ctx: Context) : TvLink.Book {
 
     private fun once(name: String): String = prefs.getString(name, null)
         ?: TvLink.hex(ByteArray(12).also { SecureRandom().nextBytes(it) }).also { prefs.edit().putString(name, it).apply() }
+
+    var pcReportsUse: Boolean
+        get() = prefs.getBoolean("avisa_uso", false)
+        set(value) = prefs.edit().putBoolean("avisa_uso", value).apply()
+
+    /** Con una PC conectada hace lo mismo que ella, y hasta que no lo diga, espera. */
+    fun mayReportUse(): Boolean = names().isEmpty() || pcReportsUse
 
     private fun all() = JSONObject(prefs.getString("pcs", null) ?: "{}")
     private fun write(pcs: JSONObject) = prefs.edit().putString("pcs", pcs.toString()).apply()

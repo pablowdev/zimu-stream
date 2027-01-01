@@ -70,6 +70,8 @@ class ZimuBridge(
             put("media_token", mediaServer.token)
             put("yt_logged_in", ytExtractor.hasYouTubeSession())
             put("pc", store.getPcConfigJson())
+            put("avisa_uso", store.reportsUse)
+            put("avisa_uso_pc", store.getPcUrl().isEmpty() || store.pcReportsUse != false)
         }.toString()
     }
 
@@ -198,6 +200,11 @@ class ZimuBridge(
     @JavascriptInterface
     fun setAutoSyncPc(enabled: Boolean) {
         store.setAutoSyncPc(enabled)
+    }
+
+    @JavascriptInterface
+    fun setReportsUse(on: Boolean) {
+        store.reportsUse = on
     }
 
     @JavascriptInterface

@@ -17,7 +17,7 @@ Al cambiar algo de acá hay que subir VERSION: así se rehace el pinyin de los v
 import functools
 import re
 
-VERSION = 1
+VERSION = 2
 
 HAN = re.compile(r"[㐀-鿿]")
 SILABA = re.compile(r"[a-zv]+[1-5]")
@@ -35,7 +35,7 @@ for _p in """
 好学 hao4xue2, 罢了 ba4le5, 正当 zheng4dang4, 当晚 dang4wan3, 片子 pian1zi5, 本事 ben3shi5, 倒数 dao4shu3, 说道 shuo1dao4, 为人 wei2ren2, 下场 xia4chang3,
 澄清 cheng2qing1, 把手 ba3shou5, 琢磨 zuo2mo5, 口音 kou3yin1, 得罪 de2zui4, 本色 ben3se4, 冷战 leng3zhan4, 公道 gong1dao5, 分量 fen4liang4, 大意 da4yi5,
 当日 dang4ri4, 摆设 bai3she5, 上头 shang4tou5, 裁缝 cai2feng5, 卷子 juan4zi5, 利害 li4hai4, 世故 shi4gu5, 出息 chu1xi5, 省事 sheng3shi4, 下调 xia4tiao2,
-下载 xia4zai4, 脊梁 ji3liang5, 刚刚 gang1gang1, 记住 ji4zhu4, 延误 yan2wu4, 泄露 xie4lou4, 懒得 lan3de5, 行家 hang2jia5, 势头 shi4tou5, 穿着 chuan1zhe5, 穿着打扮 chuan1zhuo2da3ban4,
+下载 xia4zai4, 脊梁 ji3liang5, 弹幕 dan4mu4, 刚刚 gang1gang1, 记住 ji4zhu4, 延误 yan2wu4, 泄露 xie4lou4, 懒得 lan3de5, 行家 hang2jia5, 势头 shi4tou5, 穿着 chuan1zhe5, 穿着打扮 chuan1zhuo2da3ban4,
 谁 shei2, 谁知道 shei2zhi1dao4, 一场 yi1chang3, 真的 zhen1de5, 一流 yi1liu2, 第一个 di4yi1ge5, 整个 zheng3ge4, 各个 ge4ge4, 个个 ge4ge4, 一个个 yi1ge4ge4, 逐个 zhu2ge4,
 挨个 ai1ge4, 个人 ge4ren2, 个子 ge4zi5, 不予 bu4yu3, 能不能 neng2bu5neng2, 电动车 dian4dong4che1, 笑话儿 xiao4hua5r5, 小偷儿 xiao3tou1r5,
 太子 tai4zi3, 皇子 huang2zi3, 公子 gong1zi3, 公子哥 gong1zi3ge1, 才子 cai2zi3, 世子 shi4zi3, 王子 wang2zi3, 天子 tian1zi3, 父子 fu4zi3, 母子 mu3zi3, 弟子 di4zi3, 君子 jun1zi3,

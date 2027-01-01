@@ -309,6 +309,7 @@
     pidiendo = true;
     try {
       general = await pedir("/api/web/overview");
+      if (app && app.avisaUso) app.avisaUso(general.contar_uso);
       const deOtros = Vistos.juntar(general.videos, mandarVistos);
       if (actual) { // en pausa: si mientras tanto lo siguió en otro aparato, va hasta ahí
         const desde = Vistos.desde(actual.v.id);

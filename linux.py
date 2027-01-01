@@ -54,6 +54,12 @@ def language(env: dict | None = None) -> str:
     return "es" if any(x.lower().startswith("es") for x in asked) else "en"
 
 
+def locale_name(env: dict | None = None) -> str:
+    """Como se llama el idioma de los textos del sistema: «es_AR.UTF-8»."""
+    env = os.environ if env is None else env
+    return next((env[k] for k in ("LC_ALL", "LC_MESSAGES", "LANG") if env.get(k)), "")
+
+
 # ------------------------------------------------------------------ carpetas
 def _xdg(variable: str, default: str) -> Path:
     given = os.environ.get(variable) or ""

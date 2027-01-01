@@ -336,6 +336,7 @@
       logoutBtn: "Log out",
       loggedOutToast: "Signed out",
       stateMap: { "en cola": "Queued", "descargando": "Downloading", "subtitulos": "Subtitles", "listo": "Ready", "error": "Error" },
+      dlMap: { queued: "Queued", running: "Downloading", done: "Done", error: "Error", cancelled: "Cancelled" },
     },
   };
 
@@ -785,7 +786,7 @@
 
     if (dl.current) {
       activeCard.style.display = "block";
-      $("dlActiveStatus").textContent = dl.current.status_text || t("preparing");
+      $("dlActiveStatus").textContent = dlText(dl.current);
       $("dlActiveMeta").textContent = (dl.current.title || dl.current.url) + " → " + (dl.current.output_dir || "");
       const pct = Math.max(4, Math.min(100, Number(dl.current.progress || 0)));
       $("dlProgressFill").style.width = `${pct}%`;
@@ -816,12 +817,19 @@
         const cls = h.status === "done"
           ? (h.video_quality && h.video_quality.low_res ? "pill-amber" : "pill-green")
           : (h.status === "error" ? "pill-red" : "pill-muted");
-        const label = robot(h) ? t("dlRobot") : (h.status_text || h.status);
+        const label = robot(h) ? t("dlRobot") : dlText(h);
         return `<div class="history-pill"><strong class="pill ${cls}">${escapeHtml(label)}</strong><span title="${escapeHtml(h.title || h.url)}">${escapeHtml(h.title || h.url)}</span></div>`;
       }).join("") + (robot(recent[0]) ? `<div class="history-help">${escapeHtml(t("dlRobotHelp", (state.overview || {}).local_folder || "Videos"))}</div>` : "");
     } else {
       historyStrip.style.display = "none";
     }
+  }
+
+  /** Cómo va una descarga: el descargador lo dice solo en español. */
+  function dlText(d) {
+    if (state.uiLang === "es") return d.status_text || t("preparing");
+    const q = d.video_quality || {};
+    return t("dlMap")[d.status] + (d.status === "running" && d.progress ? ` ${Math.round(d.progress)}%` : "") + (d.status === "done" && q.tag ? ` · ${q.tag}${q.low_res ? " (low quality)" : ""}` : "");
   }
 
   function localizedState(estado, fallback) {
@@ -1110,7 +1118,7 @@
     state.shown = null;
     state.enLoadingFor = null;
     state.activeCueIndex = rec.video_blob ? -1 : 0;
-    if (rec.chino !== false) window.ZimuOffline.refreshReading(rec, await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2").catch(() => null));
+    if (rec.chino !== false) window.ZimuOffline.refreshReading(rec, await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=3").catch(() => null));
     if (state.activeVideoId !== rec.id) return;
     state.vocab = rec.vocab || null;
     state.fcKnown = new Set();
@@ -1152,7 +1160,7 @@
       rebuildFlashcardDeck();
       renderVocab();
     } else if (window.ZimuOffline && data.cues.length && !isForeign()) {
-      const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2").catch(() => null);
+      const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=3").catch(() => null);
       const palabras = window.ZimuOffline.extractVocabFromCues(data.cues, { hskMax: 6, dict });
       state.vocab = { video_id: rec.id, ready: true, total: palabras.length, palabras };
       $("vocabTabCount").textContent = `(${palabras.length})`;
@@ -1426,7 +1434,7 @@
         } catch {}
       }
       if (!data && window.ZimuOffline) {
-        const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=2");
+        const dict = await window.ZimuOffline.loadDict("/app/mandarin-dict.json?v=3");
         data = window.ZimuOffline.lookupWordOrChars(clean, dict);
       }
       const hanTokens = ((data && data.tokens) || []).filter((tok) => tok.is_han);

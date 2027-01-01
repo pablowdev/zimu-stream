@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import json
+import locale
 import os
 import re
 import shutil
@@ -40,6 +41,13 @@ def language(ids: tuple = ()) -> str:
         return linux.language()
     k = ctypes.windll.kernel32
     return "es" if any(i & 0x3FF == SPANISH for i in ids or (k.GetUserDefaultUILanguage(), k.GetUserDefaultLCID())) else "en"
+
+
+def system_language() -> str:
+    """El idioma del sistema: «es», «pt», «vi». Nada si no se sabe."""
+    name = locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), "") if WINDOWS else linux.locale_name()
+    found = re.match(r"[a-z]{2,3}(?![a-zA-Z])", name)
+    return found[0] if found else ""
 
 
 # ------------------------------------------------------------------ la carpeta de videos

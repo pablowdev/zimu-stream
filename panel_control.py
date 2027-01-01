@@ -690,6 +690,8 @@ class ZimuPanel(servicios.Programa):
             "navegador": lambda: self._save_cookie_mode(value),
             "despierta": lambda: self._set_keep_awake(bool(value)),
             "inicio": lambda: self._set_autostart(bool(value)),
+            "avisa": lambda: self._set_use(bool(value)),
+            "uso": self._someone,
             "actualizar": self._install_update,
         }
 
@@ -790,6 +792,7 @@ class ZimuPanel(servicios.Programa):
         self.root.clipboard_append(self.phone_link)
 
     def _open_in_browser(self) -> None:
+        self._someone()
         if not is_port_open(ADDON_PORT):
             self._start_addon_if_needed()
         webbrowser.open(self._web_url())

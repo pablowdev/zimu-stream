@@ -29,6 +29,7 @@ import requests
 import buscador
 import idiomas
 import puente
+import uso
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(HERE, "web")
@@ -819,7 +820,7 @@ def _stremio_install_page(srv, base, is_remote=False):
     return f"""<!doctype html><html lang="{srv.idioma()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#262624">
-<script src="/app/tema.js?v=34"></script>
+<script src="/app/tema.js?v=35"></script>
 <title>{esc(says["title"])}</title>
 <style>
 :root{{--bg:#262624;--card:#30302e;--tag:#3a3a37;--line:rgba(245,240,225,.14);--text:#f5f3ec;--muted:#b8b4a8;--accent:#c44e3c;--over:#cb5644;--mark:#f09a83;--warn:#e3bb6b;color-scheme:dark}}
@@ -883,11 +884,13 @@ def _handle_stremio_allinone(handler, srv, path):
         return True
     m = STREMIO_ON_TIME_RE.fullmatch(urllib.parse.unquote(path))
     if m:
+        handler.mira_algo()
         texto = srv.arreglos.dar(m.group(2), m.group(3), *stremio_file(handler.path, m.group(4)), m.group(1), de_donde_mira(handler))
         handler.send(200, texto, "application/x-subrip; charset=utf-8")
         return True
     m = re.fullmatch(r"/stremio/arreglo/([0-9a-f]{20})\.srt", path)  # las direcciones de hasta la 3.1.0
     if m:
+        handler.mira_algo()
         texto = srv.arreglos.pedir(m.group(1), de_donde_mira(handler))
         handler.send(404 if texto is None else 200, texto or "", "application/x-subrip; charset=utf-8")
         return True
@@ -979,6 +982,7 @@ def overview_data(srv, base, is_remote=False):
         "stremio_addons": _stremio_addons(srv, base, is_remote),
         "idioma_traduccion": srv.idioma(),
         "ia": srv.ia_estado(),
+        "contar_uso": uso.counted(conf, srv.HERE),  # el celular y la tele hacen lo mismo que la PC
         "a_tiempo": srv.arreglos.estado(),
         "downloader": downloader_status(),
         "teles": srv.TELES.estado(interes=False) if srv.TELES else {"teles": [], "nuevas": []},

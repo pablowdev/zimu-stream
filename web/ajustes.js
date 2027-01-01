@@ -103,6 +103,9 @@
       startTitle: "Abrir Zimu Stream al prender la PC",
       startHelp: "Queda en segundo plano, con su ícono al lado del reloj.",
       startHelpLinux: "Queda en segundo plano, para el celular y la tele.",
+      useTitle: "Ayudar a contar cuánta gente la usa",
+      useHelp: "Una vez por día avisa que la usaste, sin decir quién sos ni qué mirás. Si lo apagás, tampoco avisan el celular y la tele.",
+      useHelpOff: "Esta PC, su celular y su tele no se cuentan.",
       quitTitle: "Cerrar Zimu Stream del todo",
       quitHelp: "El celular y la tele no ven tus videos hasta que lo vuelvas a abrir.",
       quitBtn: "Cerrar",
@@ -219,6 +222,9 @@
       startTitle: "Open Zimu Stream when the PC starts",
       startHelp: "It stays in the background, with its icon next to the clock.",
       startHelpLinux: "It stays in the background, for your phone and TV.",
+      useTitle: "Help count how many people use it",
+      useHelp: "Once a day it reports that you used it, without saying who you are or what you watch. If you turn it off, your phone and TV stop too.",
+      useHelpOff: "This PC, its phone and its TV are not counted.",
       quitTitle: "Close Zimu Stream completely",
       quitHelp: "Your phone and TV can't play your videos until you open it again.",
       quitBtn: "Close",
@@ -306,6 +312,9 @@
 
       $("awakeToggle").checked = pc.despierta;
       $("startToggle").checked = pc.inicio;
+      $("useToggle").checked = pc.avisa;
+      $("useToggle").disabled = !pc.se_cuenta;
+      $("useHelpText").textContent = t(pc.se_cuenta ? "useHelp" : "useHelpOff");
       const enLinux = pc.sistema === "linux"; // ahí no hay un ícono al lado del reloj: se cierra desde acá
       $("startHelpText").textContent = t(enLinux ? "startHelpLinux" : "startHelp");
       $("quitRow").style.display = enLinux ? "" : "none";
@@ -523,12 +532,17 @@
       Object.entries(alTocar).forEach(([id, que]) => $(id).addEventListener("click", () => pedir(que)));
       $("phoneCopyBtn").addEventListener("click", () => { pedir("copiar_enlace"); showToast(t("phoneCopied")); });
       $("phoneRenewBtn").addEventListener("click", async () => { if (await ask(t("phoneRenewAsk"), t("phoneRenewYes"))) pedir("cambiar_codigo"); });
-      const alCambiar = { hdToggle: "descargador", awakeToggle: "despierta", startToggle: "inicio" };
+      const alCambiar = { hdToggle: "descargador", awakeToggle: "despierta", startToggle: "inicio", useToggle: "avisa" };
       Object.entries(alCambiar).forEach(([id, que]) => $(id).addEventListener("change", (e) => pedir(que, e.target.checked)));
       $("browserSelect").addEventListener("change", (e) => pedir("navegador", e.target.value));
       const video = $("videoEl"); // con un video andando no se actualiza
       video.addEventListener("playing", () => pedir("reproduce"));
       ["pause", "ended", "emptied"].forEach((ev) => video.addEventListener(ev, () => pedir("pausa")));
+      // Alguien la está usando: la abrió recién, o tocó algo. El programa lo avisa una vez por día, si no lo apagaron (uso.py)
+      let conto = 0;
+      const usa = () => { if (Date.now() - conto > 60e3) { conto = Date.now(); pedir("uso"); } };
+      setTimeout(() => document.hidden || usa(), 10e3);
+      ["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, (e) => e.isTrusted && usa(), true));
       pedir("estado");
       if (enVentana || !["127.0.0.1", "localhost"].includes(location.hostname)) return;
       $("quitBtn").addEventListener("click", () => { pedir("salir"); showToast(t("quitDone")); });

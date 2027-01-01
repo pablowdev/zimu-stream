@@ -76,7 +76,7 @@ object AppUpdater {
     private val clock by lazy { Handler(Looper.getMainLooper()) }
     private val openScreens = AtomicInteger()
     private val refreshing = AtomicBoolean()
-    private val http by lazy {
+    val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     }
 

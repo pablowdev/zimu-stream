@@ -144,6 +144,9 @@
       scanQrAgainBtn: "📷 Escanear otro QR",
       pcConnectingQr: "Conectando y sincronizando con tu PC...",
       pcAutoSyncLabel: "Enviar automáticamente a mi PC los videos que agregue acá",
+      useTitle: "Ayudar a contar cuánta gente la usa",
+      useHelp: "Una vez por día avisa que la usaste, sin decir quién sos ni qué mirás.",
+      useHelpPc: "Tu PC no avisa, así que este celular tampoco.",
       syncNowBtn: "🔄 Sincronizar",
       disconnectBtn: "Desconectar",
       pasteManualToast: "Mantené presionado y tocá Pegar",
@@ -329,6 +332,9 @@
       scanQrAgainBtn: "📷 Scan another QR",
       pcConnectingQr: "Connecting and syncing with your PC...",
       pcAutoSyncLabel: "Automatically send videos added here to my PC",
+      useTitle: "Help count how many people use it",
+      useHelp: "Once a day it reports that you used it, without saying who you are or what you watch.",
+      useHelpPc: "Your PC doesn't report it, so this phone doesn't either.",
       syncNowBtn: "🔄 Sync now",
       disconnectBtn: "Disconnect",
       pasteManualToast: "Long-press the box and tap Paste",
@@ -371,6 +377,8 @@
       playToInspectToast: "Play the video to a line with subtitles",
       enReadyToast: "English subtitles ready",
       preparing: "Preparing...",
+      stateMap: { "en cola": "Queued", "descargando": "Downloading", "subtitulos": "Preparing subtitles", "listo": "Ready", "error": "Error" },
+      dlMap: { queued: "Queued", running: "Downloading", done: "Done", error: "Error", cancelled: "Cancelled" },
     },
   };
 
@@ -754,7 +762,7 @@
     const dl = state.pcOverview && state.pcOverview.downloader;
     if (state.pcOnline && dl && dl.available && dl.current) {
       card.style.display = "block";
-      $("dlActiveStatus").textContent = dl.current.status_text || t("preparing");
+      $("dlActiveStatus").textContent = dlText(dl.current);
       $("dlActiveMeta").textContent = dl.current.title || dl.current.url || "";
       const pct = Math.max(4, Math.min(100, Number(dl.current.progress || 0)));
       $("dlProgressFill").style.width = `${pct}%`;
@@ -762,6 +770,10 @@
       card.style.display = "none";
     }
   }
+
+  /** Cómo va un video en la PC, y una descarga: ella lo dice en español. */
+  const stateText = (v) => (I18N[state.uiLang].stateMap || {})[v.estado] || v.estado_texto || t("preparing");
+  const dlText = (d) => (state.uiLang === "es" ? d.status_text || t("preparing") : t("dlMap")[d.status] + (d.status === "running" && d.progress ? ` ${Math.round(d.progress)}%` : ""));
 
   const canWatch = (v) => v.has_mp4 || (v.on_local && v.has_subs) || (v.on_pc && state.pcOnline && (v.pc_has_video || v.has_subs));
 
@@ -824,7 +836,7 @@
       const topBadge = v.has_mp4
         ? `<span class="pill pill-blue thumb-status">${escapeHtml(t("badgeOffline"))}</span>`
         : (v.on_pc
-          ? `<span class="pill ${v.pc_ready ? "pill-green" : "pill-blue"} thumb-status">${escapeHtml(v.pc_ready ? t("badgePc") : (v.estado_texto || t("preparing")) + (v.progreso ? ` ${v.progreso}%` : ""))}</span>`
+          ? `<span class="pill ${v.pc_ready ? "pill-green" : "pill-blue"} thumb-status">${escapeHtml(v.pc_ready ? t("badgePc") : stateText(v) + (v.progreso ? ` ${v.progreso}%` : ""))}</span>`
           : `<span class="pill pill-green thumb-status">${escapeHtml(t("badgeYoutube"))}</span>`);
 
       const secondBadge = (v.has_mp4 && v.on_pc)
@@ -1664,7 +1676,7 @@
     if (state.playback.cues.length) {
       updateActiveCue(true);
     } else {
-      const text = info.ready ? t("noSpeech") : t("subsPreparing", `${v.estado_texto || t("preparing")}${v.progreso ? ` ${v.progreso} %` : ""}`);
+      const text = info.ready ? t("noSpeech") : t("subsPreparing", `${stateText(v)}${v.progreso ? ` ${v.progreso} %` : ""}`);
       $("cueCounter").textContent = "";
       for (const id of ["stageZh", "ovZh"]) $(id).textContent = id === "ovZh" ? "" : text;
       for (const id of ["stagePy", "stageEs", "ovPy", "ovEs"]) $(id).textContent = "";
@@ -2159,9 +2171,18 @@
     refreshEnvSync();
     $("pcAutoSyncCheck").checked = !(state.env.pc && state.env.pc.auto_sync_pc === false);
     $("pcModalStatus").style.display = "none";
+    renderUse();
     renderStatusPills();
     if (window.ZimuAndroid && window.ZimuAndroid.lookForUpdate) window.ZimuAndroid.lookForUpdate();
     $("settingsModal").style.display = "flex";
+  }
+
+  /** El aviso de que alguien la usa (Uso.kt). Si la PC no avisa, el celular tampoco. */
+  function renderUse() {
+    const pcSays = state.env.avisa_uso_pc !== false;
+    $("useCheck").checked = pcSays && Boolean(state.env.avisa_uso);
+    $("useCheck").disabled = !pcSays;
+    $("useHelp").textContent = t(pcSays ? "useHelp" : "useHelpPc");
   }
 
   async function pairPcFromQr(qrValue) {
@@ -2329,6 +2350,9 @@
     $("syncNowQuickBtn").addEventListener("click", () => refreshAll(false));
     $("pcAutoSyncCheck").addEventListener("change", (e) => {
       window.ZimuAndroid && window.ZimuAndroid.setAutoSyncPc(Boolean(e.target.checked));
+    });
+    $("useCheck").addEventListener("change", (e) => {
+      window.ZimuAndroid && window.ZimuAndroid.setReportsUse(Boolean(e.target.checked));
     });
     $("pcDisconnectBtn").addEventListener("click", async () => {
       await nativeCall("disconnectPc");

@@ -52,6 +52,20 @@ class LocalVideoStore(context: Context) {
         prefs.edit().putBoolean("auto_sync_pc", enabled).apply()
     }
 
+    /** Si se quiere avisar que alguien usa la app (Uso.kt). */
+    var reportsUse: Boolean
+        get() = prefs.getBoolean("avisa_uso", true)
+        set(value) = prefs.edit().putBoolean("avisa_uso", value).apply()
+
+    /** Lo que dijo la PC vinculada sobre eso. Nada, si todavia no lo dijo. */
+    var pcReportsUse: Boolean?
+        get() = if (prefs.contains("pc_avisa_uso")) prefs.getBoolean("pc_avisa_uso", false) else null
+        set(value) = prefs.edit().apply { if (value == null) remove("pc_avisa_uso") else putBoolean("pc_avisa_uso", value) }.apply()
+
+    /** El celular hace lo mismo que su PC. Mientras ella no diga, espera, salvo que entre por una direccion de las comunes: la unica PC con una propia
+     *  es la de quien hace Zimu Stream, que no se cuenta. */
+    fun mayReportUse(): Boolean = reportsUse && (getPcUrl().isEmpty() || (pcReportsUse ?: getPcUrl().endsWith(".trycloudflare.com")))
+
     /** Los ajustes de la pantalla viven en su navegador: aca queda una copia, que viaja si la app cambia de identificador (Mudanza.kt). */
     var pageSettings: String
         get() = prefs.getString("page_settings", null) ?: "{}"
@@ -63,6 +77,7 @@ class LocalVideoStore(context: Context) {
             .remove("pc_password")
             .remove("pc_token")
             .remove("pc_cookie")
+            .remove("pc_avisa_uso")
             .apply()
     }
 

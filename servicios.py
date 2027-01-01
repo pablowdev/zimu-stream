@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 import actualizador  # noqa: E402
 import instalado  # noqa: E402
 import qr_simple  # noqa: E402
+import uso  # noqa: E402
 import web_app  # noqa: E402
 
 if os.name == "nt":
@@ -54,6 +55,7 @@ UPDATE_FIRST_S = 60  # la primera busqueda de versiones nuevas espera a que term
 UPDATE_EVERY_S = 15 * 60
 UPDATE_RETRY_S = 5 * 60  # si no se pudo buscar: sin internet, por ejemplo
 UPDATE_IDLE_S = 5 * 60  # con la ventana abierta, cuanto tiene que llevar la PC sin tocar para actualizar
+USE_CHECK_S = 60  # cada cuanto se mira si hay alguien viendo algo desde el celular, la tele o Stremio, mientras falte avisarlo (uso.py)
 ADDON_RETRY_MAX_S = 1800
 FIXED_MAX_FAILURES = 3  # avisos fallidos a la direccion fija antes de ofrecer la del tunel, que cambia
 
@@ -157,13 +159,13 @@ def tunnel_connected(control: str) -> bool:
         return True  # no se pudo preguntar: no es motivo para cortarlo
 
 
-def announce_tunnel(fixed_url: str, key: str, tunnel_url: str) -> bool:
+def announce_tunnel(fixed_url: str, key: str, tunnel_url: str, version: str = "") -> bool:
     """Le avisa a la direccion fija (nube/worker.js) por donde se entra ahora a esta PC."""
     req = urllib.request.Request(
         f"{fixed_url}/aca-estoy",
         data=json.dumps({"tunel": tunnel_url}).encode("utf-8"),
         # Cloudflare rechaza al cliente de Python si se presenta con su nombre
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "ZimuStream"},
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": f"ZimuStream/{version}" if version else "ZimuStream"},
         method="PUT",
     )
     try:
@@ -244,6 +246,10 @@ class Programa:
 
         conf = read_config()
         self.app_version: str = actualizador.installed_version(HERE)
+        who = {"que": "windows" if os.name == "nt" else "linux", "version": self.app_version, "idioma": instalado.system_language()}
+        self.use = uso.Use(DATOS / "uso.json", uso.address(conf, HERE), who, new=not (DATOS / "config.json").is_file())
+        self.use.on = conf.get("avisar_uso") is not False
+        self._use_next: float = 0.0
         self.update_work: Path = DATOS / "actualizacion"
         self.update_version: str | None = None  # bajada, comprobada y lista para instalar
         self._update_busy: bool = False
@@ -339,6 +345,10 @@ class Programa:
             write_config({**read_config(), "inicio_automatico": want})
         except OSError as exc:
             self._warn(instalado.NAME, f"No pude cambiar si se abre al prender la PC.\n\n{exc}")
+
+    def _set_use(self, want: bool) -> None:
+        self.use.on = want
+        write_config({**read_config(), "avisar_uso": want})
 
     def _web_url(self) -> str:
         return f"http://127.0.0.1:{ADDON_PORT}/app/"
@@ -462,7 +472,7 @@ class Programa:
         base, key = (self.fixed_url, self.fixed_key) if self.fixed_url else (addon.get("direccion"), addon.get("secreto"))
         if not (base and key):
             return
-        if announce_tunnel(base, key, url):
+        if announce_tunnel(base, key, url, self.app_version):
             self.fixed_target, self._fixed_failures, self._fixed_next = url, 0, 0.0
             if addon and self.addon_url != base:
                 self.addon_url = base
@@ -546,6 +556,8 @@ class Programa:
             "carpeta": self.folder,
             "despierta": self.keep_awake.active,
             "inicio": sistema.is_autostart_enabled(),
+            "avisa": self.use.on and bool(self.use.to),
+            "se_cuenta": bool(self.use.to),
             "navegador": self.cookie_mode,
             "navegadores": COOKIE_LABELS,
         }
@@ -556,8 +568,24 @@ class Programa:
         if self.keep_awake.active:
             self.keep_awake.apply()
         self._refresh()
+        self._report_use()
         if not self._quitting:
             self.root.after(2000, self._poll_status)
+
+    def _someone(self) -> None:
+        """La pagina cuenta que la abrieron o que tocaron algo. Si la PC esta sola, se abrio por su cuenta."""
+        if self._idle_seconds() < UPDATE_IDLE_S:
+            self.use.used()
+
+    def _report_use(self) -> None:
+        """Mirar algo en el celular, en la tele o en Stremio tambien es usarla, aunque en la PC no la haya abierto nadie."""
+        if not self.use.due():
+            return
+        if time.monotonic() >= self._use_next:
+            self._use_next = time.monotonic() + USE_CHECK_S
+            if (probe_http_json(f"http://127.0.0.1:{ADDON_PORT}/estado") or {}).get("usando"):
+                self.use.used()
+        self.use.report()
 
     def _check_updates(self) -> None:
         """Cada medio minuto: busca una version nueva si ya toca y, si hay una lista, la instala cuando nadie lo esta usando."""

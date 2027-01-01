@@ -17,6 +17,9 @@ val appVersion = (findProperty("appVersion") as String?)
 val updateUrl = (findProperty("updateUrl") as String?)
     ?: "https://github.com/pablowdev/zimu-stream/releases/latest/download/version.json"
 
+// Adonde avisa que alguien la usa (Uso.kt): las de prueba, a ningun lado salvo que se diga con -PusoUrl
+val usoUrl = findProperty("usoUrl") as String?
+
 // -PappId arma la que se instala encima de las de antes de la 3.0 y las pasa a esta (Mudanza.kt)
 val appId = (findProperty("appId") as String?) ?: "stream.zimu.app"
 
@@ -33,6 +36,7 @@ android {
         versionCode = appVersion.split(".").map { it.toInt() }.let { (a, b, c) -> a * 10_000 + b * 100 + c }
         versionName = appVersion
         buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
+        buildConfigField("String", "USO_URL", "\"${usoUrl ?: "https://zimu.stream/uso"}\"")
     }
 
     buildFeatures {
@@ -72,6 +76,7 @@ android {
         }
         debug {
             isDebuggable = true
+            buildConfigField("String", "USO_URL", "\"${usoUrl ?: ""}\"")
         }
     }
 

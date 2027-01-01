@@ -366,6 +366,12 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         AppUpdater.onOpen(this)
+        Uso.onOpen(applicationContext, "android", store::mayReportUse) { true } // si no la mira nadie, la pantalla se apaga
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        Uso.touched()
     }
 
     /** Tambien al volver de un cuadro de Android, como el de sacar la app anterior: lo que la pantalla ofrecia pudo dejar de hacer falta. */
@@ -376,6 +382,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         AppUpdater.onLeave(this)
+        Uso.onLeave()
         super.onStop()
     }
 

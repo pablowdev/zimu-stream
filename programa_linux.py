@@ -416,6 +416,8 @@ class LinuxProgram(servicios.Programa):
             "navegador": lambda: self._save_cookie_mode(value),
             "despierta": lambda: self._set_keep_awake(bool(value)),
             "inicio": lambda: self._set_autostart(bool(value)),
+            "avisa": lambda: self._set_use(bool(value)),
+            "uso": self._someone,
             "actualizar": self._install_update,
             "abrir": lambda: self._open_link(str(value)),
             "salir": self._quit_app,

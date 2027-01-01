@@ -275,6 +275,7 @@ class PcSyncManager(private val store: LocalVideoStore) {
             for (i in 0 until already.length()) syncedIds.add(already.optString(i))
         }
         store.markSyncedToPc(syncedIds)
+        syncRes.optJSONObject("overview")?.let { if (it.has("contar_uso")) store.pcReportsUse = it.optBoolean("contar_uso") }
         followAddress(LocalVideoStore.normalizePcUrl(syncRes.optString("direccion")))
         syncRes.put("connected", true)
         return syncRes

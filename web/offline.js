@@ -73,7 +73,7 @@
   async function loadDict(dictUrl) {
     if (_dictData) return _dictData;
     if (!_dictPromise) {
-      const url = dictUrl || "/app/mandarin-dict.json?v=2";
+      const url = dictUrl || "/app/mandarin-dict.json?v=3";
       _dictPromise = fetch(url)
         .then((r) => {
           if (!r.ok) throw new Error("No se pudo cargar el diccionario local");

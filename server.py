@@ -72,7 +72,7 @@ PORT = int(os.environ.get("PORT", "7010"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 OS_ADDON = "https://opensubtitles-v3.strem.io"
 CINEMETA = "https://v3-cinemeta.strem.io"
-VERSION = "3.5.0"
+VERSION = "3.6.0"
 DATA_VERSION = 3  # cambiarlo invalida la cache de subtitulos procesados
 LANG = "zho"  # codigo ISO real: Stremio lo muestra dentro del grupo "中文"
 
@@ -3062,7 +3062,7 @@ li{{margin:0 0 18px}}span{{color:#555}}code{{display:block;font-size:12px;color:
 
 
 STARTED = time.strftime("%Y-%m-%d %H:%M:%S")
-_streams = {"abiertos": 0, "ultimo": 0.0}
+_streams = {"abiertos": 0, "ultimo": 0.0, "texto": 0.0}
 _streams_lock = threading.Lock()
 
 
@@ -3077,7 +3077,7 @@ def status():
             "procesando": [e.get("titulo") or e["id"] for e in vids if e.get("estado") in ("descargando", "subtitulos")]
             + [x for x in [arreglos.estado()["haciendo"]] if x] + [f"copia de {v}" for v in COPIAS.haciendo()],
             "en_cola": sum(e.get("estado") == "en cola" for e in vids),
-            "viendo": watching(), "idioma": idioma(), "ia": ia_estado()}
+            "viendo": watching(), "usando": watching() or time.time() - _streams["texto"] < 120, "idioma": idioma(), "ia": ia_estado()}
 
 
 # asi se presentan curl, Invoke-WebRequest y Python: alguien probando el addon, no la tele mirando un video
@@ -3098,6 +3098,11 @@ class H(BaseHTTPRequestHandler):
         return f"{proto}://{host}{prefix}"
 
     head_only = False
+
+    def mira_algo(self):
+        """Pidio el texto de un subtitulo: esta viendo algo en Stremio, aunque el video no salga de esta PC."""
+        if not DE_PRUEBA.search(self.headers.get("User-Agent") or ""):
+            _streams["texto"] = time.time()
 
     def _cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -3308,6 +3313,7 @@ class H(BaseHTTPRequestHandler):
             m = re.fullmatch(r"/srt/(movie|series)/([^/]+)/(\d+|auto)\.srt", rest)
             if m:
                 kind, vid, lang, srt = m.group(1), urllib.parse.unquote(m.group(2)), idioma(), "application/x-subrip; charset=utf-8"
+                self.mira_algo()
                 if m.group(3) == "auto":  # en la lista no se dice cual: para averiguarlo habria que hacerla esperar
                     i, d = chinese_for_tv(kind, vid, mode["es"])
                     if i is None:

@@ -35,6 +35,7 @@ class TvPlayer(private val view: SurfaceView, private val onEvent: (String) -> U
             return """{"pos":$pos,"dur":${s.dur},"va":${s.playing},"carga":${s.loading}}"""
         }
     val isOpen get() = url != null
+    val isPlaying get() = last?.playing == true
 
     private var url: String? = null
     private var player: MediaPlayer? = null
